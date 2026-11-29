@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: realitycheck-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        # Note: Render free-tier web services use an ephemeral filesystem.
+        # Attach a Render Persistent Disk mounted at /var/data and set
+        # sqlite:////var/data/realitycheck.db (or use PostgreSQL) for persistent data.
+        value: sqlite:///./realitycheck.db
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "30"
+      - key: SEARCH_PROVIDER
+        value: tavily
+      - key: SEARCH_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FRONTEND_URL
+        # Set this to your deployed Vercel URL (e.g. https://your-app.vercel.app)
+        sync: false

@@ -1,0 +1,800 @@
+"""External web search service with 3-tier fallback (Tavily/Brave -> Gemini Grounding -> Wikipedia)."""
+
+import ipaddress
+import os
+import re
+from typing import Any
+from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
+import httpx
+
+from app.core.config import Settings, get_settings
+from app.schemas.search import SearchResultItem
+
+TAVILY_SEARCH_URL = "https://api.tavily.com/search"
+BRAVE_SEARCH_URL = "https://api.search.brave.com/res/v1/web/search"
+GEMINI_SEARCH_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
+WIKIPEDIA_API_URL = "https://en.wikipedia.org/w/api.php"
+WIKIPEDIA_USER_AGENT = "RealityCheck/1.0 (evidence-investigation-app)"
+
+SEARCH_PLACEHOLDER_KEYS = {
+    "",
+    "your_search_api_key",
+}
+GEMINI_PLACEHOLDER_KEYS = {
+    "",
+    "your_gemini_api_key",
+    "my_gemini_api_key",
+    "your_ai_api_key",
+}
+
+WIKI_STOPWORDS = {
+    "about",
+    "according",
+    "after",
+    "against",
+    "also",
+    "among",
+    "and",
+    "are",
+    "because",
+    "been",
+    "before",
+    "between",
+    "both",
+    "but",
+    "can",
+    "claim",
+    "claimed",
+    "claims",
+    "compared",
+    "could",
+    "did",
+    "does",
+    "during",
+    "each",
+    "for",
+    "from",
+    "had",
+    "has",
+    "have",
+    "having",
+    "how",
+    "into",
+    "its",
+    "more",
+    "most",
+    "not",
+    "other",
+    "our",
+    "over",
+    "said",
+    "says",
+    "should",
+    "since",
+    "some",
+    "statement",
+    "such",
+    "than",
+    "that",
+    "the",
+    "their",
+    "them",
+    "then",
+    "there",
+    "these",
+    "they",
+    "this",
+    "those",
+    "through",
+    "true",
+    "false",
+    "under",
+    "very",
+    "was",
+    "were",
+    "what",
+    "when",
+    "where",
+    "which",
+    "while",
+    "who",
+    "why",
+    "will",
+    "with",
+    "would",
+}
+
+TRACKING_QUERY_PARAMS = {
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "fbclid",
+    "gclid",
+    "mc_cid",
+    "mc_eid",
+    "ref",
+}
+
+MIN_SNIPPET_LENGTH = 20
+MAX_SNIPPET_LENGTH = 900
+MAX_PROVIDER_QUERY_LENGTH = 380
+DEFAULT_MAX_RESULTS = 7
+
+
+class SearchConfigurationError(Exception):
+    """Raised when the search API key or provider configuration is missing."""
+
+
+class SearchProviderError(Exception):
+    """Raised when the external search provider fails, times out, or returns invalid data."""
+
+
+def extract_publisher(url: str) -> str:
+    """Extract a clean publisher/domain name from an HTTP(S) URL."""
+    parsed = urlparse(url)
+    host = parsed.netloc.lower().strip()
+    if host.startswith("www."):
+        host = host[4:]
+    return host or "unknown"
+
+
+def _is_disallowed_host(hostname: str | None) -> bool:
+    if not hostname:
+        return True
+    host = hostname.strip().lower().rstrip(".")
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(
+        (".local", ".internal", ".localhost")
+    ):
+        return True
+    try:
+        ip_obj = ipaddress.ip_address(host)
+        return (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_reserved
+            or ip_obj.is_multicast
+            or ip_obj.is_unspecified
+        )
+    except ValueError:
+        return "." not in host
+
+
+def canonicalize_url(raw_url: str) -> str | None:
+    """Validate a public HTTP(S) URL and produce a canonical form for deduplication."""
+    if not raw_url or not isinstance(raw_url, str):
+        return None
+    cleaned = raw_url.strip()
+    parsed = urlparse(cleaned)
+
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        return None
+    if _is_disallowed_host(parsed.hostname):
+        return None
+
+    scheme = parsed.scheme.lower()
+    netloc = parsed.netloc.lower()
+    if netloc.startswith("www."):
+        netloc = netloc[4:]
+
+    path = parsed.path.rstrip("/") or ""
+    filtered_query = [
+        (k, v)
+        for k, v in parse_qsl(parsed.query, keep_blank_values=False)
+        if k.lower() not in TRACKING_QUERY_PARAMS
+    ]
+    query_str = urlencode(filtered_query)
+
+    return urlunparse((scheme, netloc, path, "", query_str, ""))
+
+
+def _clean_snippet(text: str | None) -> str:
+    if not text or not isinstance(text, str):
+        return ""
+    collapsed = " ".join(text.strip().split())
+    if len(collapsed) > MAX_SNIPPET_LENGTH:
+        return collapsed[: MAX_SNIPPET_LENGTH - 3].rstrip() + "..."
+    return collapsed
+
+
+def _clean_published_at(raw_date: Any) -> str | None:
+    if not raw_date or not isinstance(raw_date, str):
+        return None
+    cleaned = raw_date.strip()
+    return cleaned[:80] if cleaned else None
+
+
+def _truncate_search_query(cleaned_query: str, max_chars: int = MAX_PROVIDER_QUERY_LENGTH) -> str:
+    """Keep search provider queries compact at a word boundary without dropping core opening terms."""
+    if len(cleaned_query) <= max_chars:
+        return cleaned_query
+    sliced = cleaned_query[:max_chars].rstrip()
+    last_space = sliced.rfind(" ")
+    if last_space >= max_chars // 2:
+        sliced = sliced[:last_space].rstrip()
+    return sliced or cleaned_query[:max_chars]
+
+
+def extract_keywords(
+    text: str,
+    *,
+    max_terms: int | None = None,
+    lowercase: bool = False,
+    extra_stopwords: frozenset[str] = frozenset(),
+) -> list[str]:
+    """Extract deduplicated content keywords from a claim or search query."""
+    tokens = re.findall(r"[A-Za-z0-9][A-Za-z0-9'-]*", text)
+    selected: list[str] = []
+    seen_lower: set[str] = set()
+    for token in tokens:
+        lower = token.lower()
+        if lower in WIKI_STOPWORDS or lower in extra_stopwords:
+            continue
+        if len(token) < 3 and not token.isdigit():
+            continue
+        if lower in seen_lower:
+            continue
+        seen_lower.add(lower)
+        selected.append(lower if lowercase else token)
+        if max_terms is not None and len(selected) >= max_terms:
+            break
+    return selected
+
+
+def _build_wikipedia_query(cleaned_query: str, max_terms: int = 8) -> str:
+    """Extract high-signal search keywords for Wikipedia full-text article matching."""
+    selected = extract_keywords(cleaned_query, max_terms=max_terms)
+    if len(selected) >= 2:
+        return " ".join(selected)
+    return _truncate_search_query(cleaned_query, max_chars=120)
+
+
+def _is_valid_key(raw_key: str | None, placeholders: set[str]) -> str:
+    cleaned = (raw_key or "").strip()
+    if not cleaned or cleaned.lower() in placeholders:
+        return ""
+    return cleaned
+
+
+def _resolve_gemini_search_key(settings: Settings, *, allow_env: bool) -> str:
+    gemini_key = _is_valid_key(settings.gemini_api_key, GEMINI_PLACEHOLDER_KEYS)
+    if gemini_key:
+        return gemini_key
+
+    ai_key = _is_valid_key(settings.ai_api_key, GEMINI_PLACEHOLDER_KEYS)
+    if ai_key and (
+        ai_key.startswith("AIza")
+        or (settings.ai_model or "").strip().lower().startswith("gemini")
+    ):
+        return ai_key
+
+    if allow_env:
+        env_key = _is_valid_key(os.getenv("GEMINI_API_KEY"), GEMINI_PLACEHOLDER_KEYS)
+        if env_key:
+            return env_key
+
+    return ""
+
+
+def normalize_and_deduplicate(
+    raw_items: list[dict[str, Any]],
+    *,
+    limit: int = DEFAULT_MAX_RESULTS,
+) -> list[SearchResultItem]:
+    """Filter invalid/empty results, remove duplicate URLs, and cap result count."""
+    seen_canonical_urls: set[str] = set()
+    cleaned_results: list[SearchResultItem] = []
+
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+
+        raw_url = item.get("url")
+        if not raw_url or not isinstance(raw_url, str):
+            continue
+
+        canonical = canonicalize_url(raw_url)
+        if canonical is None or canonical in seen_canonical_urls:
+            continue
+
+        title = " ".join(str(item.get("title") or "").strip().split())
+        snippet = _clean_snippet(item.get("snippet"))
+
+        # Ignore empty or trivial snippets and missing titles
+        if not title or len(snippet) < MIN_SNIPPET_LENGTH:
+            continue
+
+        seen_canonical_urls.add(canonical)
+        cleaned_results.append(
+            SearchResultItem(
+                title=title[:300],
+                url=raw_url.strip()[:1000],
+                publisher=extract_publisher(raw_url),
+                snippet=snippet,
+                published_at=_clean_published_at(item.get("published_at")),
+            )
+        )
+
+        if len(cleaned_results) >= limit:
+            break
+
+    return cleaned_results
+
+
+def _resolve_provider(settings: Settings) -> str:
+    configured = (settings.search_provider or "tavily").strip().lower()
+    if settings.search_api_key.startswith("BSA") and configured == "tavily":
+        return "brave"
+    if configured not in {"tavily", "brave"}:
+        raise SearchConfigurationError(
+            f"Unsupported SEARCH_PROVIDER '{configured}'. Use 'tavily' or 'brave'."
+        )
+    return configured
+
+
+def _parse_tavily_payload(data: dict[str, Any]) -> list[dict[str, Any]]:
+    raw_results = data.get("results")
+    if not isinstance(raw_results, list):
+        raise SearchProviderError("Tavily returned an unexpected response structure.")
+    parsed: list[dict[str, Any]] = []
+    for entry in raw_results:
+        if not isinstance(entry, dict):
+            continue
+        parsed.append(
+            {
+                "title": entry.get("title"),
+                "url": entry.get("url"),
+                "snippet": entry.get("content") or entry.get("snippet"),
+                "published_at": entry.get("published_date"),
+            }
+        )
+    return parsed
+
+
+def _parse_brave_payload(data: dict[str, Any]) -> list[dict[str, Any]]:
+    web_section = data.get("web") or {}
+    raw_results = web_section.get("results")
+    if not isinstance(raw_results, list):
+        raise SearchProviderError("Brave Search returned an unexpected response structure.")
+    parsed: list[dict[str, Any]] = []
+    for entry in raw_results:
+        if not isinstance(entry, dict):
+            continue
+        parsed.append(
+            {
+                "title": entry.get("title"),
+                "url": entry.get("url"),
+                "snippet": entry.get("description"),
+                "published_at": entry.get("page_age") or entry.get("age"),
+            }
+        )
+    return parsed
+
+
+def _parse_gemini_grounding_payload(data: dict[str, Any]) -> list[dict[str, Any]]:
+    candidates = data.get("candidates")
+    if not isinstance(candidates, list) or not candidates:
+        raise SearchProviderError("Gemini Search Grounding returned no candidates.")
+
+    candidate = candidates[0] if isinstance(candidates[0], dict) else {}
+    parts = (candidate.get("content") or {}).get("parts") or []
+    candidate_text = " ".join(
+        str(part.get("text") or "").strip()
+        for part in parts
+        if isinstance(part, dict)
+    ).strip()
+
+    grounding_metadata = candidate.get("groundingMetadata") or {}
+    chunks = grounding_metadata.get("groundingChunks") or []
+    if not isinstance(chunks, list) or not chunks:
+        raise SearchProviderError(
+            "Gemini Search Grounding did not return grounded web citations."
+        )
+
+    supports = grounding_metadata.get("groundingSupports") or []
+    chunk_snippets: dict[int, list[str]] = {}
+    if isinstance(supports, list):
+        for support in supports:
+            if not isinstance(support, dict):
+                continue
+            segment_text = str((support.get("segment") or {}).get("text") or "").strip()
+            indices = support.get("groundingChunkIndices") or []
+            if not segment_text or not isinstance(indices, list):
+                continue
+            for idx in indices:
+                if isinstance(idx, int):
+                    chunk_snippets.setdefault(idx, []).append(segment_text)
+
+    parsed: list[dict[str, Any]] = []
+    fallback_excerpt = candidate_text[:450].strip() if candidate_text else ""
+
+    for idx, chunk in enumerate(chunks):
+        if not isinstance(chunk, dict):
+            continue
+        web = chunk.get("web") or {}
+        if not isinstance(web, dict):
+            continue
+        raw_url = str(web.get("uri") or "").strip()
+        if not raw_url:
+            continue
+        title = str(web.get("title") or "").strip() or extract_publisher(raw_url)
+        matched_segments = " ".join(chunk_snippets.get(idx, [])).strip()
+        if len(matched_segments) >= MIN_SNIPPET_LENGTH:
+            snippet = matched_segments
+        elif len(fallback_excerpt) >= MIN_SNIPPET_LENGTH:
+            snippet = fallback_excerpt
+        else:
+            snippet = f"Grounded web reference from {title} retrieved via Google Search."
+
+        parsed.append(
+            {
+                "title": title,
+                "url": raw_url,
+                "snippet": snippet,
+                "published_at": None,
+            }
+        )
+
+    return parsed
+
+
+def _parse_wikipedia_payload(data: dict[str, Any]) -> list[dict[str, Any]]:
+    query_section = data.get("query")
+    if not isinstance(query_section, dict):
+        return []
+    pages = query_section.get("pages")
+    if not isinstance(pages, dict) or not pages:
+        return []
+
+    sorted_pages = sorted(
+        (page for page in pages.values() if isinstance(page, dict)),
+        key=lambda page: int(page.get("index", 9999)),
+    )
+
+    parsed: list[dict[str, Any]] = []
+    for page in sorted_pages:
+        title = str(page.get("title") or "").strip()
+        if not title:
+            continue
+        raw_url = str(page.get("fullurl") or "").strip()
+        if not raw_url:
+            raw_url = f"https://en.wikipedia.org/wiki/{quote(title.replace(' ', '_'))}"
+
+        extract = str(page.get("extract") or "").strip()
+        if len(extract) < MIN_SNIPPET_LENGTH:
+            continue
+
+        touched = page.get("touched")
+        published_at = str(touched)[:10] if isinstance(touched, str) and len(touched) >= 10 else None
+        parsed.append(
+            {
+                "title": f"{title} — Wikipedia",
+                "url": raw_url,
+                "snippet": extract,
+                "published_at": published_at,
+            }
+        )
+    return parsed
+
+
+def _search_primary_provider(
+    provider_query: str,
+    *,
+    fetch_count: int,
+    clamped_limit: int,
+    active_settings: Settings,
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[str, list[SearchResultItem]]:
+    api_key = _is_valid_key(active_settings.search_api_key, SEARCH_PLACEHOLDER_KEYS)
+    if not api_key:
+        raise SearchConfigurationError(
+            "SEARCH_API_KEY is not configured. Set a valid search API key in backend/.env."
+        )
+
+    provider = _resolve_provider(active_settings)
+    timeout = httpx.Timeout(active_settings.search_timeout_seconds)
+
+    try:
+        with httpx.Client(timeout=timeout, transport=transport) as client:
+            if provider == "tavily":
+                response = client.post(
+                    TAVILY_SEARCH_URL,
+                    json={
+                        "api_key": api_key,
+                        "query": provider_query,
+                        "search_depth": "advanced",
+                        "max_results": fetch_count,
+                        "include_answer": False,
+                        "include_raw_content": False,
+                    },
+                )
+            else:
+                response = client.get(
+                    BRAVE_SEARCH_URL,
+                    params={"q": provider_query, "count": fetch_count},
+                    headers={
+                        "Accept": "application/json",
+                        "X-Subscription-Token": api_key,
+                    },
+                )
+    except httpx.TimeoutException as exc:
+        raise SearchProviderError(
+            "The external search request timed out. Please try again."
+        ) from exc
+    except httpx.RequestError as exc:
+        raise SearchProviderError(
+            "Network error while contacting the external search provider."
+        ) from exc
+
+    if response.status_code in {401, 403}:
+        raise SearchProviderError(
+            "External search provider rejected the configured API key."
+        )
+    if response.status_code in {402, 429}:
+        raise SearchProviderError(
+            "External search quota or rate limit exceeded."
+        )
+    if response.status_code >= 400:
+        raise SearchProviderError(
+            f"External search provider returned HTTP {response.status_code}."
+        )
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise SearchProviderError(
+            "External search provider returned invalid JSON."
+        ) from exc
+
+    raw_items = (
+        _parse_tavily_payload(payload)
+        if provider == "tavily"
+        else _parse_brave_payload(payload)
+    )
+    results = normalize_and_deduplicate(raw_items, limit=clamped_limit)
+    return provider, results
+
+
+def _search_with_gemini_grounding(
+    provider_query: str,
+    *,
+    gemini_key: str,
+    clamped_limit: int,
+    active_settings: Settings,
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[str, list[SearchResultItem]]:
+    configured_model = (active_settings.gemini_search_model or "gemini-4-hydrogen").strip()
+    if not configured_model.lower().startswith("gemini"):
+        configured_model = "gemini-4-hydrogen"
+
+    timeout = httpx.Timeout(max(active_settings.search_timeout_seconds, 25.0))
+    endpoint = f"{GEMINI_SEARCH_BASE_URL}/{configured_model}:generateContent"
+
+    try:
+        with httpx.Client(timeout=timeout, transport=transport) as client:
+            response = client.post(
+                endpoint,
+                params={"key": gemini_key},
+                json={
+                    "contents": [
+                        {
+                            "role": "user",
+                            "parts": [
+                                {
+                                    "text": (
+                                        "Search the web for reliable, factual sources to evaluate "
+                                        "this claim. Summarize the key findings from retrieved web "
+                                        "sources concisely in plain text:\n\n"
+                                        f"{provider_query}"
+                                    )
+                                }
+                            ],
+                        }
+                    ],
+                    "tools": [{"googleSearch": {}}],
+                },
+            )
+    except httpx.TimeoutException as exc:
+        raise SearchProviderError(
+            "Gemini Search Grounding request timed out."
+        ) from exc
+    except httpx.RequestError as exc:
+        raise SearchProviderError(
+            "Network error while contacting Gemini Search Grounding."
+        ) from exc
+
+    if response.status_code in {401, 403}:
+        raise SearchProviderError("Gemini API rejected the configured key during search.")
+    if response.status_code in {402, 429}:
+        raise SearchProviderError("Gemini API quota or rate limit exceeded during search.")
+    if response.status_code >= 400:
+        raise SearchProviderError(
+            f"Gemini Search Grounding returned HTTP {response.status_code}."
+        )
+
+    try:
+        payload = response.json()
+    except ValueError as exc:
+        raise SearchProviderError(
+            "Gemini Search Grounding returned invalid JSON."
+        ) from exc
+
+    raw_items = _parse_gemini_grounding_payload(payload)
+    results = normalize_and_deduplicate(raw_items, limit=clamped_limit)
+    if not results:
+        raise SearchProviderError(
+            "Gemini Search Grounding returned no usable web source links."
+        )
+    return "gemini-grounding", results
+
+
+def search_wikipedia_sources(
+    query: str,
+    *,
+    max_results: int = DEFAULT_MAX_RESULTS,
+    settings: Settings | None = None,
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[str, list[SearchResultItem]]:
+    """Query public Wikipedia articles over HTTPS with zero API key or LLM token usage."""
+    active_settings = settings or get_settings()
+    cleaned_query = " ".join(query.strip().split())
+    if len(cleaned_query) < 3:
+        raise ValueError("Search query must be at least 3 characters long.")
+
+    clamped_limit = max(3, min(8, max_results))
+    fetch_count = min(10, clamped_limit + 2)
+    timeout = httpx.Timeout(active_settings.search_timeout_seconds)
+
+    primary_wiki_query = _build_wikipedia_query(cleaned_query, max_terms=8)
+    candidate_queries = [primary_wiki_query]
+    compact_retry_query = _build_wikipedia_query(cleaned_query, max_terms=3)
+    if compact_retry_query and compact_retry_query != primary_wiki_query:
+        candidate_queries.append(compact_retry_query)
+
+    try:
+        with httpx.Client(timeout=timeout, transport=transport) as client:
+            for wiki_query in candidate_queries:
+                response = client.get(
+                    WIKIPEDIA_API_URL,
+                    params={
+                        "action": "query",
+                        "generator": "search",
+                        "gsrsearch": wiki_query,
+                        "gsrlimit": str(fetch_count),
+                        "prop": "extracts|info",
+                        "exintro": "1",
+                        "explaintext": "1",
+                        "exsentences": "4",
+                        "inprop": "url",
+                        "format": "json",
+                        "utf8": "1",
+                    },
+                    headers={
+                        "Accept": "application/json",
+                        "User-Agent": WIKIPEDIA_USER_AGENT,
+                    },
+                )
+                if response.status_code >= 400:
+                    raise SearchProviderError(
+                        f"Wikipedia fallback returned HTTP {response.status_code}."
+                    )
+                try:
+                    payload = response.json()
+                except ValueError as exc:
+                    raise SearchProviderError(
+                        "Wikipedia fallback returned invalid JSON."
+                    ) from exc
+
+                raw_items = _parse_wikipedia_payload(payload)
+                results = normalize_and_deduplicate(raw_items, limit=clamped_limit)
+                if results:
+                    return "wikipedia-fallback", results
+    except httpx.TimeoutException as exc:
+        raise SearchProviderError("Wikipedia fallback request timed out.") from exc
+    except httpx.RequestError as exc:
+        raise SearchProviderError(
+            "Network error while contacting Wikipedia fallback."
+        ) from exc
+
+    return "wikipedia-fallback", []
+
+
+def search_claim(
+    query: str,
+    *,
+    max_results: int = DEFAULT_MAX_RESULTS,
+    settings: Settings | None = None,
+    transport: httpx.BaseTransport | None = None,
+    allow_fallback: bool | None = None,
+) -> tuple[str, list[SearchResultItem]]:
+    """
+    Search external web sources for a factual claim or query.
+
+    Order of retrieval when fallback is enabled:
+      1. Primary configured provider (Tavily or Brave via SEARCH_API_KEY)
+      2. Gemini Search Grounding (via GEMINI_API_KEY)
+      3. Public Wikipedia reference archive (no API key or tokens required)
+    """
+    active_settings = settings or get_settings()
+    cleaned_query = " ".join(query.strip().split())
+    if len(cleaned_query) < 3:
+        raise ValueError("Search query must be at least 3 characters long.")
+
+    provider_query = _truncate_search_query(cleaned_query)
+    clamped_limit = max(5, min(8, max_results))
+    fetch_count = min(12, clamped_limit + 4)
+    effective_fallback = (
+        active_settings.enable_search_fallback
+        if allow_fallback is None
+        else allow_fallback
+    )
+
+    errors: list[str] = []
+    primary_key = _is_valid_key(active_settings.search_api_key, SEARCH_PLACEHOLDER_KEYS)
+
+    # Tier 1: Primary search provider (Tavily or Brave)
+    if primary_key:
+        try:
+            provider, results = _search_primary_provider(
+                provider_query,
+                fetch_count=fetch_count,
+                clamped_limit=clamped_limit,
+                active_settings=active_settings,
+                transport=transport,
+            )
+            if results or not effective_fallback:
+                return provider, results
+            errors.append(f"{provider} returned 0 usable results.")
+        except SearchProviderError as exc:
+            if not effective_fallback:
+                raise
+            errors.append(str(exc))
+    else:
+        if not effective_fallback:
+            raise SearchConfigurationError(
+                "SEARCH_API_KEY is not configured. Set a valid search API key in backend/.env."
+            )
+        errors.append("SEARCH_API_KEY is not configured.")
+
+    # Tier 2: Gemini Search Grounding fallback
+    gemini_key = _resolve_gemini_search_key(
+        active_settings, allow_env=(settings is None)
+    )
+    if effective_fallback and gemini_key:
+        try:
+            return _search_with_gemini_grounding(
+                provider_query,
+                gemini_key=gemini_key,
+                clamped_limit=clamped_limit,
+                active_settings=active_settings,
+                transport=transport,
+            )
+        except SearchProviderError as exc:
+            errors.append(str(exc))
+
+    # Tier 3: Free public Wikipedia fallback (no tokens or API keys required)
+    if effective_fallback and active_settings.enable_wikipedia_fallback:
+        try:
+            wiki_provider, wiki_results = search_wikipedia_sources(
+                cleaned_query,
+                max_results=clamped_limit,
+                settings=active_settings,
+                transport=transport,
+            )
+            if wiki_results:
+                return wiki_provider, wiki_results
+            errors.append("Wikipedia fallback returned 0 matching articles.")
+        except SearchProviderError as exc:
+            errors.append(str(exc))
+
+    if not primary_key and not gemini_key and not active_settings.enable_wikipedia_fallback:
+        raise SearchConfigurationError(
+            "SEARCH_API_KEY is not configured. Set a valid search API key in backend/.env."
+        )
+
+    raise SearchProviderError(
+        "Unable to retrieve web sources across search fallbacks. " + " ".join(errors)
+    )
+

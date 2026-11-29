@@ -1,0 +1,378 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import { ArrowRight, ExternalLink, Globe, Search } from 'lucide-react';
+import AppShell from '../components/AppShell.jsx';
+import ErrorMessage from '../components/ErrorMessage.jsx';
+import InvestigationProgressTimeline from '../components/InvestigationProgressTimeline.jsx';
+import LoadingSpinner from '../components/LoadingSpinner.jsx';
+import { PageTransition } from '../components/MotionPrimitives.jsx';
+import {
+  createInvestigation,
+  extractApiError,
+  previewSearchSources,
+} from '../services/api.js';
+import { getSafeHttpUrl } from '../utils/formatters.js';
+
+const MAX_CLAIM_LENGTH = 5000;
+const MIN_CLAIM_LENGTH = 10;
+
+const CATEGORIES = [
+  '',
+  'Science & Health',
+  'Politics & Policy',
+  'Economics & Business',
+  'Technology & AI',
+  'Climate & Energy',
+  'Society & Culture',
+  'Other',
+];
+
+const EXAMPLE_CLAIMS = [
+  'Does remote work improve employee productivity?',
+  'Are electric vehicles better for the environment?',
+  "Does social media affect students' academic performance?",
+];
+
+export default function InvestigatePage() {
+  const navigate = useNavigate();
+
+  const [claim, setClaim] = useState('');
+  const [category, setCategory] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchResult, setSearchResult] = useState(null);
+  const [error, setError] = useState('');
+
+  const isMountedRef = useRef(true);
+  const abortControllerRef = useRef(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
+  const trimmedLength = claim.trim().length;
+  const remaining = MAX_CLAIM_LENGTH - claim.length;
+
+  const validateClaim = () => {
+    const cleaned = claim.trim();
+    if (cleaned.length < MIN_CLAIM_LENGTH) {
+      setError(`Please enter a factual claim of at least ${MIN_CLAIM_LENGTH} characters.`);
+      return null;
+    }
+    if (cleaned.length > MAX_CLAIM_LENGTH) {
+      setError(`Claim must not exceed ${MAX_CLAIM_LENGTH} characters.`);
+      return null;
+    }
+    return cleaned;
+  };
+
+  const handlePreviewSearch = async () => {
+    if (submitting || searching) return;
+    setError('');
+    const cleaned = validateClaim();
+    if (!cleaned) {
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setSearching(true);
+    setSearchResult(null);
+    try {
+      const data = await previewSearchSources({
+        query: cleaned,
+        maxResults: 7,
+        signal: controller.signal,
+      });
+      if (isMountedRef.current) {
+        setSearchResult(data);
+      }
+    } catch (err) {
+      if (err?.code === 'ERR_CANCELED' || !isMountedRef.current) {
+        return;
+      }
+      setError(extractApiError(err, 'Unable to retrieve external search sources.'));
+    } finally {
+      if (isMountedRef.current) {
+        setSearching(false);
+      }
+    }
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (submitting || searching) return;
+    setError('');
+    const cleaned = validateClaim();
+    if (!cleaned) {
+      return;
+    }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    setSubmitting(true);
+    try {
+      const created = await createInvestigation({
+        claim: cleaned,
+        category: category || null,
+        signal: controller.signal,
+      });
+      if (!isMountedRef.current) {
+        return;
+      }
+      if (!created || !Number.isInteger(Number(created.id))) {
+        throw new Error(
+          'Unexpected response from the server when creating this investigation.'
+        );
+      }
+      navigate(`/investigations/${created.id}`);
+    } catch (err) {
+      if (err?.code === 'ERR_CANCELED' || !isMountedRef.current) {
+        return;
+      }
+      setError(extractApiError(err, 'Unable to submit claim for investigation.'));
+    } finally {
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
+    }
+  };
+
+  const handleSelectExample = (example) => {
+    if (submitting || searching) return;
+    setError('');
+    setClaim(example);
+  };
+
+  const busy = submitting || searching;
+
+  return (
+    <AppShell
+      title="New investigation"
+      breadcrumb="RealityCheck"
+      showNewAction={false}
+    >
+      <PageTransition className="max-w-3xl mx-auto space-y-8">
+        <div className="pb-6 border-b border-[#DEDCD3] space-y-2">
+          <p className="font-mono text-[11px] text-[#245B49]">
+            Submit a factual claim
+          </p>
+          <h1 className="font-serif text-[36px] sm:text-[44px] font-normal tracking-[-0.02em] text-[#202522] leading-[1.1] text-balance">
+            What are we investigating today?
+          </h1>
+          <p className="text-[15.5px] text-[#777970] leading-relaxed max-w-2xl">
+            Enter a factual claim. RealityCheck will search for relevant information and
+            examine the available evidence.
+          </p>
+        </div>
+
+        {error ? (
+          <ErrorMessage
+            title="Investigation error"
+            message={error}
+            onDismiss={() => setError('')}
+          />
+        ) : null}
+
+        <AnimatePresence mode="wait">
+          {submitting ? (
+            <InvestigationProgressTimeline key="progress-timeline" claim={claim.trim()} />
+          ) : (
+            <motion.div
+              key="investigate-form"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              className="space-y-8"
+            >
+              <form
+                onSubmit={handleSubmit}
+                noValidate
+                className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] p-6 sm:p-8 space-y-6"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-4 mb-2.5">
+                    <label
+                      htmlFor="claim-textarea"
+                      className="text-[13px] font-semibold text-[#202522]"
+                    >
+                      Claim or statement to investigate
+                    </label>
+                    <span
+                      className={`text-[12px] font-mono tabular-nums ${
+                        remaining < 100 ? 'text-[#8F352E] font-medium' : 'text-[#777970]'
+                      }`}
+                    >
+                      {claim.length.toLocaleString()} / {MAX_CLAIM_LENGTH.toLocaleString()}
+                    </span>
+                  </div>
+
+                  <textarea
+                    id="claim-textarea"
+                    rows={6}
+                    maxLength={MAX_CLAIM_LENGTH}
+                    value={claim}
+                    onChange={(e) => setClaim(e.target.value)}
+                    disabled={busy}
+                    placeholder="Example: Global solar electricity generation surpassed 1,500 terawatt-hours in 2023."
+                    className="w-full rounded-md bg-[#F5F2EA]/50 border border-[#DEDCD3] focus:border-[#245B49] px-4 py-3.5 text-[15px] text-[#202522] placeholder:text-[#777970]/65 focus:outline-none transition-colors leading-relaxed resize-y"
+                  />
+                  <p className="mt-2 text-[12px] font-mono text-[#777970]">
+                    Minimum {MIN_CLAIM_LENGTH} characters · Current trimmed length:{' '}
+                    <span className="tabular-nums text-[#202522]">{trimmedLength}</span>
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                  <div>
+                    <label
+                      htmlFor="claim-category"
+                      className="block text-[13px] font-medium text-[#202522] mb-2"
+                    >
+                      Category{' '}
+                      <span className="text-[#777970] font-normal">(optional)</span>
+                    </label>
+                    <select
+                      id="claim-category"
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      disabled={busy}
+                      className="w-full rounded-md bg-[#F5F2EA]/50 border border-[#DEDCD3] focus:border-[#245B49] px-3.5 py-2.5 text-[13.5px] text-[#202522] focus:outline-none transition-colors"
+                    >
+                      {CATEGORIES.map((cat) => (
+                        <option key={cat || 'none'} value={cat}>
+                          {cat || 'Select a category (optional)'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-5 border-t border-[#DEDCD3] flex flex-wrap items-center justify-between gap-3">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.985 }}
+                    onClick={handlePreviewSearch}
+                    disabled={busy}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium rounded-md border border-[#DEDCD3] bg-[#F5F2EA] hover:bg-[#EFECE3] disabled:opacity-60 disabled:cursor-not-allowed text-[#202522] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {searching ? (
+                      <LoadingSpinner label="Searching sources..." size="sm" />
+                    ) : (
+                      <>
+                        <Globe className="w-4 h-4 text-[#245B49]" aria-hidden="true" />
+                        <span>Preview search sources</span>
+                      </>
+                    )}
+                  </motion.button>
+
+                  <motion.button
+                    type="submit"
+                    whileTap={{ scale: 0.985 }}
+                    disabled={busy}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 text-[13.5px] font-semibold rounded-md bg-[#245B49] hover:bg-[#1B4739] disabled:opacity-60 disabled:cursor-not-allowed text-[#FFFEFA] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                    <span>Run investigation</span>
+                  </motion.button>
+                </div>
+              </form>
+
+              <section className="space-y-3">
+                <p className="font-mono text-[11px] text-[#777970]">
+                  Example claims to try (click to populate)
+                </p>
+                <div className="divide-y divide-[#DEDCD3] rounded-lg border border-[#DEDCD3] bg-[#FFFEFA]">
+                  {EXAMPLE_CLAIMS.map((example) => (
+                    <button
+                      key={example}
+                      type="button"
+                      onClick={() => handleSelectExample(example)}
+                      className="w-full px-4 py-3 text-left text-[14px] text-[#202522] hover:bg-[#F5F2EA]/80 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    >
+                      <span className="font-serif text-[17px] leading-snug">
+                        &ldquo;{example}&rdquo;
+                      </span>
+                      <ArrowRight
+                        className="w-3.5 h-3.5 text-[#777970] shrink-0"
+                        aria-hidden="true"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {!submitting && searchResult ? (
+          <section className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DEDCD3]">
+              <h2 className="font-serif text-xl font-normal text-[#202522]">
+                Retrieved search sources
+              </h2>
+              <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#777970]">
+                <span>Provider: {searchResult.provider}</span>
+                <span aria-hidden="true">·</span>
+                <span>{searchResult.total_results} deduplicated results</span>
+              </div>
+            </div>
+
+            {searchResult.results?.length === 0 ? (
+              <p className="text-[14px] text-[#777970]">
+                No valid results were returned by the search provider for this query.
+              </p>
+            ) : (
+              <div className="divide-y divide-[#DEDCD3]">
+                {searchResult.results.map((item) => (
+                  <article key={item.url} className="py-4 first:pt-0 last:pb-0 space-y-1.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3 className="font-serif text-[18px] font-medium text-[#202522] leading-snug">
+                        {item.title}
+                      </h3>
+                      {getSafeHttpUrl(item.url) ? (
+                        <a
+                          href={getSafeHttpUrl(item.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[12px] font-medium text-[#245B49] hover:text-[#1B4739] whitespace-nowrap shrink-0"
+                        >
+                          <span>Source</span>
+                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                        </a>
+                      ) : null}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#777970]">
+                      <span className="text-[#202522]">{item.publisher}</span>
+                      {item.published_at ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular-nums">{item.published_at}</span>
+                        </>
+                      ) : null}
+                    </div>
+
+                    <p className="text-[13.5px] text-[#777970] leading-relaxed">
+                      {item.snippet}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        ) : null}
+      </PageTransition>
+    </AppShell>
+  );
+}

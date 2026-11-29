@@ -1,0 +1,415 @@
+"""Tests for AI evidence analysis, citation validation, and investigation pipeline."""
+
+import json
+from fastapi.testclient import TestClient
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app.core.config import Settings
+from app.models.investigation import Investigation
+from app.schemas.search import SearchResultItem
+from app.services.ai_service import (
+    AICitationValidationError,
+    AIConfigurationError,
+    AIProviderError,
+    AIResponseValidationError,
+    analyze_claim_evidence,
+    validate_ai_response_and_citations,
+)
+from app.services.search_service import SearchProviderError
+
+
+SAMPLE_SOURCES = [
+    SearchResultItem(
+        title="NOAA Global Monitoring Laboratory",
+        url="https://gml.noaa.gov/ccgg/trends/",
+        publisher="gml.noaa.gov",
+        snippet="Continuous atmospheric carbon dioxide measurements at Mauna Loa Observatory since 1958.",
+        published_at="2024-04-01",
+    ),
+    SearchResultItem(
+        title="NASA Climate Evidence Summary",
+        url="https://climate.nasa.gov/evidence/",
+        publisher="climate.nasa.gov",
+        snippet="Ice cores and direct observatory readings show rising atmospheric CO2 levels.",
+        published_at="2024-03-10",
+    ),
+]
+
+
+def test_validate_ai_response_and_citations_accepts_valid_json() -> None:
+    """Valid AI JSON with matching URLs passes Pydantic and citation validation."""
+    raw = json.dumps(
+        {
+            "summary": "Retrieved observatory and agency snippets support continuous CO2 monitoring at Mauna Loa.",
+            "assessment": "Strongly supported by retrieved evidence",
+            "limitations": ["Only summary snippets were retrieved rather than full observatory datasets."],
+            "evidence": [
+                {
+                    "source_url": "https://www.gml.noaa.gov/ccgg/trends",
+                    "classification": "supports",
+                    "extracted_text": "Continuous atmospheric carbon dioxide measurements at Mauna Loa Observatory since 1958.",
+                    "explanation": "Confirms continuous CO2 measurements at Mauna Loa.",
+                }
+            ],
+        }
+    )
+
+    payload, matched = validate_ai_response_and_citations(raw, SAMPLE_SOURCES)
+    assert payload.assessment.value == "Strongly supported by retrieved evidence"
+    assert payload.evidence[0].classification.value == "supports"
+    assert matched["https://www.gml.noaa.gov/ccgg/trends"].publisher == "gml.noaa.gov"
+
+
+def test_validate_ai_response_rejects_unverified_citation_url() -> None:
+    """Hallucinated URL not present in retrieved search results raises AICitationValidationError."""
+    raw = json.dumps(
+        {
+            "summary": "Summary attempting to cite an unverified link.",
+            "assessment": "Partially supported",
+            "limitations": ["Limited snippet context."],
+            "evidence": [
+                {
+                    "source_url": "https://invented-journal.example.com/fake-paper",
+                    "classification": "supports",
+                    "extracted_text": "Fabricated quote.",
+                    "explanation": "Should be rejected.",
+                }
+            ],
+        }
+    )
+
+    with pytest.raises(AICitationValidationError, match="unverified source URL"):
+        validate_ai_response_and_citations(raw, SAMPLE_SOURCES)
+
+
+def test_validate_ai_response_rejects_invalid_json_and_bad_enum() -> None:
+    """Malformed JSON and invalid enum values raise AIResponseValidationError."""
+    with pytest.raises(AIResponseValidationError, match="invalid JSON"):
+        validate_ai_response_and_citations("{not valid json", SAMPLE_SOURCES)
+
+    bad_enum_json = json.dumps(
+        {
+            "summary": "Valid length summary text here.",
+            "assessment": "Definitely True!",
+            "limitations": ["Missing full text."],
+            "evidence": [
+                {
+                    "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                    "classification": "supports",
+                    "extracted_text": "Snippet text.",
+                    "explanation": "Explanation.",
+                }
+            ],
+        }
+    )
+    with pytest.raises(AIResponseValidationError, match="schema validation"):
+        validate_ai_response_and_citations(bad_enum_json, SAMPLE_SOURCES)
+
+
+def test_analyze_claim_evidence_with_mock_openai_and_gemini_transport() -> None:
+    """TEST MOCK: Verifies OpenAI and Gemini HTTP request formatting and error handling."""
+
+    def openai_handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path.endswith("/chat/completions")
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "summary": "Sources corroborate Mauna Loa CO2 monitoring.",
+                                    "assessment": "Strongly supported by retrieved evidence",
+                                    "limitations": ["Snippets only."],
+                                    "evidence": [
+                                        {
+                                            "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                                            "classification": "supports",
+                                            "extracted_text": SAMPLE_SOURCES[0].snippet,
+                                            "explanation": "Direct observatory record.",
+                                        }
+                                    ],
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    openai_settings = Settings(_env_file=None, ai_api_key="sk-test-mock", ai_model="gpt-4o-mini")
+    payload, _ = analyze_claim_evidence(
+        "CO2 is measured at Mauna Loa.",
+        SAMPLE_SOURCES,
+        settings=openai_settings,
+        transport=httpx.MockTransport(openai_handler),
+    )
+    assert payload.assessment.value == "Strongly supported by retrieved evidence"
+
+    def gemini_handler(request: httpx.Request) -> httpx.Response:
+        assert "generativelanguage.googleapis.com" in str(request.url)
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": json.dumps(
+                                        {
+                                            "summary": "Retrieved snippets align on atmospheric CO2 monitoring.",
+                                            "assessment": "Partially supported",
+                                            "limitations": ["Snippets only."],
+                                            "evidence": [
+                                                {
+                                                    "source_url": "https://climate.nasa.gov/evidence/",
+                                                    "classification": "contextual",
+                                                    "extracted_text": SAMPLE_SOURCES[1].snippet,
+                                                    "explanation": "Provides broader atmospheric context.",
+                                                }
+                                            ],
+                                        }
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    gemini_settings = Settings(_env_file=None, ai_api_key="AIza-test-mock", ai_model="gemini-4-hydrogen")
+    g_payload, _ = analyze_claim_evidence(
+        "CO2 is measured at Mauna Loa.",
+        SAMPLE_SOURCES,
+        settings=gemini_settings,
+        transport=httpx.MockTransport(gemini_handler),
+    )
+    assert g_payload.evidence[0].classification.value == "contextual"
+
+
+def test_ai_missing_key_and_provider_error() -> None:
+    """Missing AI_API_KEY raises AIConfigurationError; HTTP 500 raises AIProviderError."""
+    with pytest.raises(AIConfigurationError):
+        analyze_claim_evidence(
+            "Test claim",
+            SAMPLE_SOURCES,
+            settings=Settings(_env_file=None, ai_api_key="your_ai_api_key"),
+        )
+
+    def fail_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, json={"error": "server error"})
+
+    with pytest.raises(AIProviderError, match="HTTP 500"):
+        analyze_claim_evidence(
+            "Test claim",
+            SAMPLE_SOURCES,
+            settings=Settings(_env_file=None, ai_api_key="sk-test-mock", ai_model="gpt-4o-mini"),
+            transport=httpx.MockTransport(fail_handler),
+        )
+
+    attempts = {"count": 0}
+
+    def retry_handler(_request: httpx.Request) -> httpx.Response:
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            return httpx.Response(503, json={"error": "temporarily unavailable"})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": json.dumps(
+                                {
+                                    "summary": "Recovered on retry.",
+                                    "assessment": "Strongly supported by retrieved evidence",
+                                    "limitations": ["Snippets only."],
+                                    "evidence": [
+                                        {
+                                            "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                                            "classification": "supports",
+                                            "extracted_text": SAMPLE_SOURCES[0].snippet,
+                                            "explanation": "Confirmed on retry.",
+                                        }
+                                    ],
+                                }
+                            )
+                        }
+                    }
+                ]
+            },
+        )
+
+    retry_payload, _ = analyze_claim_evidence(
+        "Test claim",
+        SAMPLE_SOURCES,
+        settings=Settings(_env_file=None, ai_api_key="sk-test-mock", ai_model="gpt-4o-mini"),
+        transport=httpx.MockTransport(retry_handler),
+    )
+    assert attempts["count"] == 2
+    assert retry_payload.summary == "Recovered on retry."
+
+
+def test_failed_search_or_bad_citation_does_not_save_report(
+    api_client: TestClient,
+    isolated_session_factory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When search fails or AI hallucinates a citation URL, no report is saved in SQLite."""
+    reg = api_client.post(
+        "/api/auth/register",
+        json={
+            "name": "Rollback Tester",
+            "email": "rollback@example.com",
+            "password": "strongpassword123",
+        },
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    # Case 1: Search provider failure
+    monkeypatch.setattr(
+        "app.services.investigation_service.search_claim",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            SearchProviderError("Upstream search timeout")
+        ),
+    )
+    res_search_err = api_client.post(
+        "/api/investigations",
+        headers=headers,
+        json={"claim": "Atmospheric CO2 is monitored at Mauna Loa Observatory."},
+    )
+    assert res_search_err.status_code == 424
+
+    # Case 2: AI cites unverified URL
+    monkeypatch.setattr(
+        "app.services.investigation_service.search_claim",
+        lambda *_args, **_kwargs: ("tavily-mock", SAMPLE_SOURCES),
+    )
+    monkeypatch.setattr(
+        "app.services.investigation_service.analyze_claim_evidence",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AICitationValidationError("Unverified URL cited")
+        ),
+    )
+    res_cite_err = api_client.post(
+        "/api/investigations",
+        headers=headers,
+        json={"claim": "Atmospheric CO2 is monitored at Mauna Loa Observatory."},
+    )
+    assert res_cite_err.status_code == 424
+
+    with isolated_session_factory() as db:
+        saved = db.scalars(select(Investigation)).all()
+        assert saved == []
+
+
+def test_ai_primary_429_fails_over_to_gemini_key() -> None:
+    """TEST MOCK: When primary AI_API_KEY hits 429, analyze_claim_evidence retries using GEMINI_API_KEY."""
+    called_hosts: list[str] = []
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        called_hosts.append(request.url.host)
+        if request.url.host == "api.openai.com":
+            return httpx.Response(429, json={"error": "insufficient_quota"})
+        if request.url.host == "generativelanguage.googleapis.com":
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [
+                                    {
+                                        "text": json.dumps(
+                                            {
+                                                "summary": "Backup Gemini analysis confirmed observatory CO2 readings.",
+                                                "assessment": "Strongly supported by retrieved evidence",
+                                                "limitations": ["Snippets only."],
+                                                "evidence": [
+                                                    {
+                                                        "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                                                        "classification": "supports",
+                                                        "extracted_text": SAMPLE_SOURCES[0].snippet,
+                                                        "explanation": "Direct observatory series since 1958.",
+                                                    }
+                                                ],
+                                            }
+                                        )
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+            )
+        raise AssertionError(f"Unexpected host: {request.url.host}")
+
+    settings = Settings(_env_file=None, 
+        ai_api_key="sk-exhausted-key",
+        ai_model="gpt-4o-mini",
+        gemini_api_key="AIza-backup-gemini-key",
+    )
+    payload, matched = analyze_claim_evidence(
+        "CO2 is measured at Mauna Loa.",
+        SAMPLE_SOURCES,
+        settings=settings,
+        transport=httpx.MockTransport(mock_handler),
+    )
+    assert called_hosts == ["api.openai.com", "generativelanguage.googleapis.com"]
+    assert payload.assessment.value == "Strongly supported by retrieved evidence"
+    assert "https://gml.noaa.gov/ccgg/trends/" in matched
+
+
+def test_investigation_succeeds_via_wikipedia_fallback_on_token_exhaustion(
+    api_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When both search and AI hit token exhaustion, investigation completes via Wikipedia fallback."""
+    wiki_sources = [
+        SearchResultItem(
+            title="Atmospheric carbon dioxide — Wikipedia",
+            url="https://en.wikipedia.org/wiki/Carbon_dioxide_in_Earth%27s_atmosphere",
+            publisher="en.wikipedia.org",
+            snippet="Carbon dioxide in Earth's atmosphere is a trace gas measured continuously at Mauna Loa Observatory since 1958.",
+            published_at="2026-11-20",
+        )
+    ]
+
+    monkeypatch.setattr(
+        "app.services.investigation_service.search_claim",
+        lambda *_args, **_kwargs: ("wikipedia-fallback", wiki_sources),
+    )
+    monkeypatch.setattr(
+        "app.services.investigation_service.analyze_claim_evidence",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AIProviderError("AI provider quota or rate limit exceeded.")
+        ),
+    )
+
+    reg = api_client.post(
+        "/api/auth/register",
+        json={
+            "name": "Fallback Tester",
+            "email": "fallback@example.com",
+            "password": "strongpassword123",
+        },
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+    res = api_client.post(
+        "/api/investigations",
+        headers=headers,
+        json={"claim": "Atmospheric carbon dioxide has been measured at Mauna Loa Observatory."},
+    )
+    assert res.status_code == 201
+    data = res.json()
+    assert data["assessment"] == "Insufficient evidence"
+    assert "Wikipedia" in data["summary"]
+    assert any("AI fallback mode activated" in lim for lim in data["limitations"])
+    assert len(data["evidence_items"]) == 1
+    assert data["evidence_items"][0]["url"] == wiki_sources[0].url
+    assert data["evidence_items"][0]["classification"] == "contextual"
+
