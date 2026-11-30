@@ -19,8 +19,8 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     ai_model: str = "gpt-4o-mini"
     ai_base_url: str = "https://api.openai.com/v1"
-    ai_timeout_seconds: float = 65.0
-    gemini_search_model: str = "gemini-4-hydrogen"
+    ai_timeout_seconds: float = 25.0
+    gemini_search_model: str = "gemini-flash-lite-latest"
     search_api_key: str = ""
     search_provider: str = "tavily"
     search_timeout_seconds: float = 15.0

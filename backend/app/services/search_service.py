@@ -1,6 +1,8 @@
 """External web search service with 3-tier fallback (Tavily/Brave -> Gemini Grounding -> Wikipedia)."""
 
+from concurrent.futures import ThreadPoolExecutor
 import ipaddress
+import math
 import os
 import re
 from typing import Any
@@ -251,6 +253,133 @@ def _build_wikipedia_query(cleaned_query: str, max_terms: int = 8) -> str:
     return _truncate_search_query(cleaned_query, max_chars=120)
 
 
+def _build_provider_search_query(cleaned_query: str, *, force_distill: bool = False) -> str:
+    """
+    Keep short claims intact, while distilling long multi-sentence claims into
+    high-signal keywords + explicit 4-digit years so web search stays targeted.
+    """
+    if not force_distill and len(cleaned_query) <= 180:
+        return _truncate_search_query(cleaned_query)
+
+    filler_stopwords = frozenset(
+        {
+            "actually",
+            "although",
+            "consequently",
+            "fact",
+            "furthermore",
+            "generally",
+            "however",
+            "indeed",
+            "instead",
+            "largely",
+            "meanwhile",
+            "merely",
+            "moreover",
+            "mostly",
+            "nevertheless",
+            "rather",
+            "really",
+            "simply",
+            "therefore",
+            "typically",
+            "whereas",
+            "whether",
+        }
+    )
+    years = re.findall(r"\b(?:19|20)\d{2}\b", cleaned_query)
+    terms = extract_keywords(
+        cleaned_query,
+        max_terms=16,
+        extra_stopwords=filler_stopwords,
+    )
+    for yr in years:
+        if yr not in terms:
+            terms.append(yr)
+    distilled = " ".join(terms)
+    if len(distilled) >= 12:
+        return _truncate_search_query(distilled, max_chars=260)
+    return _truncate_search_query(cleaned_query)
+
+
+def _build_multi_claim_queries(cleaned_query: str, *, max_queries: int = 4) -> list[str]:
+    """
+    Decompose long compound claims into distinct sub-queries covering each assertion group
+    so retrieval does not miss late-paragraph factual, geographic, or quantitative claims.
+    """
+    if len(cleaned_query) <= 180:
+        return [_truncate_search_query(cleaned_query)]
+
+    raw_sentences = [
+        seg.strip()
+        for seg in re.split(r"(?<=[.!?])\s+", cleaned_query)
+        if len(seg.strip()) >= 12
+    ]
+    if len(raw_sentences) <= 1:
+        return [_build_provider_search_query(cleaned_query)]
+
+    unique_sentences: list[str] = []
+    seen_signatures: set[str] = set()
+    for sentence in raw_sentences:
+        sig = " ".join(extract_keywords(sentence, max_terms=10, lowercase=True))
+        if not sig or sig in seen_signatures:
+            continue
+        seen_signatures.add(sig)
+        unique_sentences.append(sentence)
+
+    if len(unique_sentences) <= 1:
+        return [_build_provider_search_query(cleaned_query)]
+
+    if len(unique_sentences) <= max_queries:
+        groups = [sentence for sentence in unique_sentences]
+    else:
+        groups = []
+        total = len(unique_sentences)
+        for idx in range(max_queries):
+            start = (idx * total) // max_queries
+            end = ((idx + 1) * total) // max_queries
+            chunk = " ".join(unique_sentences[start:end]).strip()
+            if chunk:
+                groups.append(chunk)
+
+    queries: list[str] = []
+    seen_queries: set[str] = set()
+    for group in groups:
+        distilled = _build_provider_search_query(group, force_distill=True)
+        if distilled and distilled not in seen_queries:
+            queries.append(distilled)
+            seen_queries.add(distilled)
+
+    return queries or [_build_provider_search_query(cleaned_query)]
+
+
+_DOI_PATTERN = re.compile(r"\b(10\.\d{4,9}/[-._;()/:A-Za-z0-9]+)\b", re.IGNORECASE)
+
+
+def _extract_doi(raw_url: str, title: str, snippet: str) -> str | None:
+    """Extract a normalized DOI if present in URL, title, or snippet."""
+    for candidate in (raw_url, title, snippet):
+        match = _DOI_PATTERN.search(candidate)
+        if match:
+            return match.group(1).rstrip(".,;)").lower()
+    return None
+
+
+def _normalize_title_key(title: str) -> str:
+    """Normalize paper/article titles across mirrors (e.g., Springer vs. PubMed Central)."""
+    stripped = title.strip()
+    if stripped.lower().startswith(("http://", "https://")):
+        return ""
+    for sep in (" | ", " \u2014 ", " - "):
+        if sep in stripped:
+            head = stripped.split(sep, 1)[0].strip()
+            if len(head) >= 24:
+                stripped = head
+                break
+    normalized = re.sub(r"[^a-z0-9]+", "", stripped.lower())
+    return normalized if len(normalized) >= 24 else ""
+
+
 def _is_valid_key(raw_key: str | None, placeholders: set[str]) -> str:
     cleaned = (raw_key or "").strip()
     if not cleaned or cleaned.lower() in placeholders:
@@ -265,8 +394,8 @@ def _resolve_gemini_search_key(settings: Settings, *, allow_env: bool) -> str:
 
     ai_key = _is_valid_key(settings.ai_api_key, GEMINI_PLACEHOLDER_KEYS)
     if ai_key and (
-        ai_key.startswith("AIza")
-        or (settings.ai_model or "").strip().lower().startswith("gemini")
+        ai_key.startswith(("AIza", "AQ."))
+        or (settings.ai_model or "").strip().lower().startswith(("gemini", "gemma"))
     ):
         return ai_key
 
@@ -282,10 +411,13 @@ def normalize_and_deduplicate(
     raw_items: list[dict[str, Any]],
     *,
     limit: int = DEFAULT_MAX_RESULTS,
+    max_per_publisher: int | None = None,
 ) -> list[SearchResultItem]:
-    """Filter invalid/empty results, remove duplicate URLs, and cap result count."""
+    """Filter invalid/empty results, deduplicate by URL/DOI/title, and cap result count."""
     seen_canonical_urls: set[str] = set()
-    cleaned_results: list[SearchResultItem] = []
+    seen_dois: set[str] = set()
+    seen_title_keys: set[str] = set()
+    unique_items: list[SearchResultItem] = []
 
     for item in raw_items:
         if not isinstance(item, dict):
@@ -306,8 +438,21 @@ def normalize_and_deduplicate(
         if not title or len(snippet) < MIN_SNIPPET_LENGTH:
             continue
 
+        doi = _extract_doi(raw_url, title, snippet)
+        if doi and doi in seen_dois:
+            continue
+
+        title_key = _normalize_title_key(title)
+        if title_key and title_key in seen_title_keys:
+            continue
+
         seen_canonical_urls.add(canonical)
-        cleaned_results.append(
+        if doi:
+            seen_dois.add(doi)
+        if title_key:
+            seen_title_keys.add(title_key)
+
+        unique_items.append(
             SearchResultItem(
                 title=title[:300],
                 url=raw_url.strip()[:1000],
@@ -317,10 +462,29 @@ def normalize_and_deduplicate(
             )
         )
 
-        if len(cleaned_results) >= limit:
+    if not max_per_publisher or max_per_publisher <= 0:
+        return unique_items[:limit]
+
+    selected: list[SearchResultItem] = []
+    overflow: list[SearchResultItem] = []
+    publisher_counts: dict[str, int] = {}
+
+    for item in unique_items:
+        count = publisher_counts.get(item.publisher, 0)
+        if count < max_per_publisher:
+            selected.append(item)
+            publisher_counts[item.publisher] = count + 1
+            if len(selected) >= limit:
+                return selected
+        else:
+            overflow.append(item)
+
+    for item in overflow:
+        selected.append(item)
+        if len(selected) >= limit:
             break
 
-    return cleaned_results
+    return selected
 
 
 def _resolve_provider(settings: Settings) -> str:
@@ -479,23 +643,15 @@ def _parse_wikipedia_payload(data: dict[str, Any]) -> list[dict[str, Any]]:
     return parsed
 
 
-def _search_primary_provider(
+def _fetch_single_primary_query(
     provider_query: str,
     *,
+    api_key: str,
+    provider: str,
     fetch_count: int,
-    clamped_limit: int,
-    active_settings: Settings,
+    timeout: httpx.Timeout,
     transport: httpx.BaseTransport | None = None,
-) -> tuple[str, list[SearchResultItem]]:
-    api_key = _is_valid_key(active_settings.search_api_key, SEARCH_PLACEHOLDER_KEYS)
-    if not api_key:
-        raise SearchConfigurationError(
-            "SEARCH_API_KEY is not configured. Set a valid search API key in backend/.env."
-        )
-
-    provider = _resolve_provider(active_settings)
-    timeout = httpx.Timeout(active_settings.search_timeout_seconds)
-
+) -> list[dict[str, Any]]:
     try:
         with httpx.Client(timeout=timeout, transport=transport) as client:
             if provider == "tavily":
@@ -548,12 +704,105 @@ def _search_primary_provider(
             "External search provider returned invalid JSON."
         ) from exc
 
-    raw_items = (
+    return (
         _parse_tavily_payload(payload)
         if provider == "tavily"
         else _parse_brave_payload(payload)
     )
-    results = normalize_and_deduplicate(raw_items, limit=clamped_limit)
+
+
+def _interleave_query_results(batches: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """Round-robin merge across sub-query batches so every sub-claim receives balanced slots."""
+    merged: list[dict[str, Any]] = []
+    max_len = max((len(batch) for batch in batches), default=0)
+    for idx in range(max_len):
+        for batch in batches:
+            if idx < len(batch):
+                merged.append(batch[idx])
+    return merged
+
+
+def _search_primary_provider(
+    provider_queries: list[str],
+    *,
+    fetch_count: int,
+    clamped_limit: int,
+    active_settings: Settings,
+    transport: httpx.BaseTransport | None = None,
+) -> tuple[str, list[SearchResultItem]]:
+    api_key = _is_valid_key(active_settings.search_api_key, SEARCH_PLACEHOLDER_KEYS)
+    if not api_key:
+        raise SearchConfigurationError(
+            "SEARCH_API_KEY is not configured. Set a valid search API key in backend/.env."
+        )
+
+    provider = _resolve_provider(active_settings)
+    timeout = httpx.Timeout(active_settings.search_timeout_seconds)
+
+    if len(provider_queries) == 1:
+        raw_items = _fetch_single_primary_query(
+            provider_queries[0],
+            api_key=api_key,
+            provider=provider,
+            fetch_count=fetch_count,
+            timeout=timeout,
+            transport=transport,
+        )
+        results = normalize_and_deduplicate(
+            raw_items,
+            limit=clamped_limit,
+            max_per_publisher=2,
+        )
+        return provider, results
+
+    per_query_count = max(5, min(8, math.ceil(fetch_count / len(provider_queries)) + 3))
+    batches: list[list[dict[str, Any]]] = []
+    errors: list[SearchProviderError] = []
+
+    if transport is None:
+        with ThreadPoolExecutor(max_workers=len(provider_queries)) as executor:
+            futures = [
+                executor.submit(
+                    _fetch_single_primary_query,
+                    q,
+                    api_key=api_key,
+                    provider=provider,
+                    fetch_count=per_query_count,
+                    timeout=timeout,
+                    transport=None,
+                )
+                for q in provider_queries
+            ]
+            for fut in futures:
+                try:
+                    batches.append(fut.result())
+                except SearchProviderError as exc:
+                    errors.append(exc)
+    else:
+        for q in provider_queries:
+            try:
+                batches.append(
+                    _fetch_single_primary_query(
+                        q,
+                        api_key=api_key,
+                        provider=provider,
+                        fetch_count=per_query_count,
+                        timeout=timeout,
+                        transport=transport,
+                    )
+                )
+            except SearchProviderError as exc:
+                errors.append(exc)
+
+    if not batches and errors:
+        raise errors[0]
+
+    merged_raw = _interleave_query_results(batches)
+    results = normalize_and_deduplicate(
+        merged_raw,
+        limit=clamped_limit,
+        max_per_publisher=2,
+    )
     return provider, results
 
 
@@ -565,9 +814,9 @@ def _search_with_gemini_grounding(
     active_settings: Settings,
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[str, list[SearchResultItem]]:
-    configured_model = (active_settings.gemini_search_model or "gemini-4-hydrogen").strip()
+    configured_model = (active_settings.gemini_search_model or "gemini-flash-lite-latest").strip()
     if not configured_model.lower().startswith("gemini"):
-        configured_model = "gemini-4-hydrogen"
+        configured_model = "gemini-flash-lite-latest"
 
     timeout = httpx.Timeout(max(active_settings.search_timeout_seconds, 25.0))
     endpoint = f"{GEMINI_SEARCH_BASE_URL}/{configured_model}:generateContent"
@@ -722,9 +971,10 @@ def search_claim(
     if len(cleaned_query) < 3:
         raise ValueError("Search query must be at least 3 characters long.")
 
-    provider_query = _truncate_search_query(cleaned_query)
-    clamped_limit = max(5, min(8, max_results))
-    fetch_count = min(12, clamped_limit + 4)
+    provider_query = _build_provider_search_query(cleaned_query)
+    provider_queries = _build_multi_claim_queries(cleaned_query)
+    clamped_limit = max(5, min(12, max_results))
+    fetch_count = min(18, clamped_limit + 6)
     effective_fallback = (
         active_settings.enable_search_fallback
         if allow_fallback is None
@@ -738,7 +988,7 @@ def search_claim(
     if primary_key:
         try:
             provider, results = _search_primary_provider(
-                provider_query,
+                provider_queries,
                 fetch_count=fetch_count,
                 clamped_limit=clamped_limit,
                 active_settings=active_settings,
@@ -797,4 +1047,3 @@ def search_claim(
     raise SearchProviderError(
         "Unable to retrieve web sources across search fallbacks. " + " ".join(errors)
     )
-

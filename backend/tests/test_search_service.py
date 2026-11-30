@@ -354,3 +354,98 @@ def test_long_search_query_bounded_for_provider() -> None:
     assert len(captured_queries[0]) <= 380
     assert not captured_queries[0].endswith(" ")
 
+
+def test_cross_domain_duplicate_paper_deduplicated_by_doi_and_title() -> None:
+    """Same study hosted on two repositories/mirrors is deduplicated by DOI and normalized title."""
+    raw_items = [
+        {
+            "title": "Longitudinal effects of urban tree canopy on summer heat islands | Journal of Urban Ecology",
+            "url": "https://link.springer.com/article/10.1007/s10980-024-01800-1",
+            "snippet": "Observational study evaluating surface cooling across 40 metropolitan areas.",
+        },
+        {
+            "title": "Longitudinal effects of urban tree canopy on summer heat islands",
+            "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9999999",
+            "snippet": "Identical peer-reviewed manuscript indexed on PubMed Central mirror.",
+        },
+        {
+            "title": "Urban heat island mitigation overview | NOAA",
+            "url": "https://www.noaa.gov/climate/urban-heat-mitigation",
+            "snippet": "NOAA summary of urban surface temperature trends and vegetation cover.",
+        },
+    ]
+
+    results = normalize_and_deduplicate(raw_items, limit=7)
+    assert len(results) == 2
+    assert results[0].publisher == "link.springer.com"
+    assert results[1].publisher == "noaa.gov"
+
+
+def test_long_multi_sentence_claim_preserves_years_and_key_terms() -> None:
+    """Long multi-sentence claims split into compact sub-queries preserving years and balancing retrieval."""
+    captured: list[str] = []
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        idx = len(captured) + 1
+        captured.append(body["query"])
+        return httpx.Response(
+            200,
+            json={
+                "results": [
+                    {
+                        "title": f"WHO Global Vaccination Coverage Report Part {idx}",
+                        "url": f"https://www.who.int/data/immunization-{idx}",
+                        "content": "Historical immunization coverage data comparing 2012 and 2022 global totals.",
+                    }
+                ]
+            },
+        )
+
+    long_claim = (
+        "Between 2012 and 2022, global childhood immunization rates recovered slowly in several regions, "
+        "however routine clinic visits remained uneven across low-income districts. "
+        "Therefore, regional immunization figures between 2012 and 2022 require disaggregation by rural and urban access."
+    )
+    settings = Settings(_env_file=None, search_api_key="tvly-test-mock-key", search_provider="tavily")
+    _provider, results = search_claim(
+        long_claim, settings=settings, transport=httpx.MockTransport(mock_handler)
+    )
+
+    assert len(captured) == 2
+    combined = " ".join(captured)
+    assert "2012" in combined
+    assert "2022" in combined
+    assert all("therefore" not in q.lower() and "however" not in q.lower() for q in captured)
+    assert all(len(q) <= 260 for q in captured)
+    assert len(results) == 2
+
+
+def test_publisher_diversity_caps_single_domain_and_backfills() -> None:
+    """Diversity cap prevents one domain from crowding out other sources while backfilling if needed."""
+    raw_items = [
+        {
+            "title": f"Agency Report {i}",
+            "url": f"https://www.iea.org/report-{i}",
+            "snippet": "Detailed empirical dataset covering multi-year sector trends.",
+        }
+        for i in range(4)
+    ] + [
+        {
+            "title": "University Peer Study",
+            "url": "https://nature.com/articles/study-1",
+            "snippet": "Peer-reviewed comparative analysis across multiple countries.",
+        },
+        {
+            "title": "Government Registry Data",
+            "url": "https://data.gov/transport/stats",
+            "snippet": "Official annual vehicle registration statistics by powertrain.",
+        },
+    ]
+
+    balanced = normalize_and_deduplicate(raw_items, limit=4, max_per_publisher=2)
+    assert len(balanced) == 4
+    publishers = [item.publisher for item in balanced]
+    assert publishers.count("iea.org") == 2
+    assert "nature.com" in publishers
+    assert "data.gov" in publishers

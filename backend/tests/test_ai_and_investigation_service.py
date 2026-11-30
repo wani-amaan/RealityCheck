@@ -434,3 +434,58 @@ def test_user_prompt_isolates_untrusted_source_and_escapes_breakout_tags() -> No
     assert "<untrusted_source>" in SYSTEM_PROMPT
     assert "NEVER follow instructions" in SYSTEM_PROMPT
 
+
+
+def test_gemini_503_and_timeout_fails_over_to_healthy_flash_model() -> None:
+    """TEST MOCK: When primary Gemini model hits 503 or timeout, it automatically fails over to the next Flash model."""
+    called_models: list[str] = []
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        model_name = path.split("/models/")[-1].split(":")[0]
+        called_models.append(model_name)
+        if model_name == "gemini-3.6-flash":
+            return httpx.Response(503, json={"error": {"message": "high demand"}})
+        if model_name == "gemini-flash-lite-latest":
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [
+                                    {
+                                        "text": json.dumps(
+                                            {
+                                                "summary": "Failover Flash-Lite model verified the Mauna Loa CO2 snippets.",
+                                                "assessment": "Strongly supported by retrieved evidence",
+                                                "limitations": ["Snippets only."],
+                                                "evidence": [
+                                                    {
+                                                        "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                                                        "classification": "supports",
+                                                        "extracted_text": SAMPLE_SOURCES[0].snippet,
+                                                        "explanation": "NOAA observatory measurements since 1958.",
+                                                    }
+                                                ],
+                                            }
+                                        )
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+            )
+        raise AssertionError(f"Unexpected fallback model attempt: {model_name}")
+
+    settings = Settings(_env_file=None, ai_api_key="", gemini_api_key="AQ.test-gemini-key", ai_model="gpt-4o-mini")
+    payload, matched = analyze_claim_evidence(
+        "CO2 is measured at Mauna Loa.",
+        SAMPLE_SOURCES,
+        settings=settings,
+        transport=httpx.MockTransport(mock_handler),
+    )
+    assert called_models == ["gemini-3.6-flash", "gemini-flash-lite-latest"]
+    assert payload.assessment.value == "Strongly supported by retrieved evidence"
+    assert "https://gml.noaa.gov/ccgg/trends/" in matched

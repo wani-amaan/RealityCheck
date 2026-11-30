@@ -20,7 +20,7 @@ from app.services.search_service import (
     search_wikipedia_sources,
 )
 
-MAX_SOURCES_FOR_ANALYSIS = 7
+MAX_SOURCES_FOR_ANALYSIS = 10
 
 
 class NoSearchResultsError(Exception):
