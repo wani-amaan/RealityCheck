@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
+from app.core.rate_limit import rate_limit
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.database import get_db
 from app.models.user import User
@@ -22,6 +23,7 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
     "/register",
     response_model=AuthTokenResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(scope="auth-register", max_requests=20, window_seconds=60))],
 )
 def register_user(
     payload: UserRegisterRequest,
@@ -55,6 +57,7 @@ def register_user(
     "/login",
     response_model=AuthTokenResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(rate_limit(scope="auth-login", max_requests=30, window_seconds=60))],
 )
 def login_user(
     payload: UserLoginRequest,

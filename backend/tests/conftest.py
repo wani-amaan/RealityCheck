@@ -6,8 +6,17 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
+from app.core.rate_limit import reset_rate_limiters
 from app.db.database import Base, get_db
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def clear_rate_limiters():
+    """Ensure sliding-window rate limiters start clean for every test."""
+    reset_rate_limiters()
+    yield
+    reset_rate_limiters()
 
 
 @pytest.fixture()

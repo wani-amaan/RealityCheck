@@ -88,3 +88,21 @@ def test_protected_me_requires_valid_token(api_client: TestClient) -> None:
         headers={"Authorization": f"Bearer {expired_token}"},
     )
     assert expired.status_code == 401
+
+
+def test_login_rate_limit_returns_429_with_retry_after(api_client: TestClient) -> None:
+    """Bursting past the login sliding window limit returns 429 Too Many Requests."""
+    for _ in range(30):
+        res = api_client.post(
+            "/api/auth/login",
+            json={"email": "missing@example.com", "password": "not-a-valid-password"},
+        )
+        assert res.status_code == 401
+
+    limited = api_client.post(
+        "/api/auth/login",
+        json={"email": "missing@example.com", "password": "not-a-valid-password"},
+    )
+    assert limited.status_code == 429
+    assert int(limited.headers["Retry-After"]) >= 1
+    assert "Too many requests" in limited.json()["detail"]

@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.deps import get_current_user
+from app.core.rate_limit import rate_limit
 from app.db.database import get_db
 from app.models.evidence import Evidence
 from app.models.investigation import Investigation
@@ -152,6 +153,7 @@ def get_dashboard(
     "/investigations",
     response_model=InvestigationDetailResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit(scope="investigations-create", max_requests=15, window_seconds=60))],
 )
 def create_investigation(
     payload: InvestigationCreateRequest,

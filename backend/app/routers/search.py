@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.deps import get_current_user
+from app.core.rate_limit import rate_limit
 from app.models.user import User
 from app.schemas.search import SearchQueryRequest, SearchQueryResponse
 from app.services.search_service import (
@@ -18,6 +19,7 @@ router = APIRouter(prefix="/api", tags=["Search"])
     "/search",
     response_model=SearchQueryResponse,
     status_code=status.HTTP_200_OK,
+    dependencies=[Depends(rate_limit(scope="search-preview", max_requests=20, window_seconds=60))],
 )
 def preview_search(
     payload: SearchQueryRequest,

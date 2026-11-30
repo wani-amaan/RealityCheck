@@ -4,7 +4,7 @@ const baseURL = import.meta.env.VITE_API_BASE_URL?.trim() || '';
 
 const api = axios.create({
   baseURL,
-  timeout: 30000,
+  timeout: 75000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -62,6 +62,9 @@ export function extractApiError(err, fallback = 'An unexpected error occurred.')
   }
   if (Array.isArray(detail) && detail.length > 0) {
     return detail.map((item) => item?.msg || String(item)).join(' ');
+  }
+  if (err?.code === 'ECONNABORTED') {
+    return 'The request timed out while waiting for the server. If the backend is waking up from sleep, please try again in a few seconds.';
   }
   if (err?.message) {
     return err.message;
