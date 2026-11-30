@@ -220,6 +220,13 @@ SQLite is configured with `PRAGMA foreign_keys=ON` on every connection and three
   * **Search API key (Primary):** [Tavily](https://tavily.com) or [Brave Search](https://brave.com/search/api/)
   * **Gemini API key (AI + Search Grounding Fallback):** [Google Gemini API](https://aistudio.google.com/apikey) *(or an OpenAI-compatible `AI_API_KEY`)*
 
+### Clone the Repository
+
+```bash
+git clone https://github.com/wani-amaan/RealityCheck.git
+cd RealityCheck
+```
+
 ### Step 1: Backend Setup (`backend/`)
 
 ```bash
@@ -236,7 +243,9 @@ Install Python dependencies and create your private `.env` file:
 
 ```bash
 pip install -r requirements.txt
-# Copy backend/.env.example to backend/.env and fill in your keys
+cp .env.example .env            # macOS / Linux (Windows: copy .env.example .env)
+python -c "import secrets; print(secrets.token_urlsafe(32))"  # Paste output into SECRET_KEY
+# Open backend/.env and add your SECRET_KEY, SEARCH_API_KEY, and GEMINI_API_KEY
 ```
 
 Start FastAPI locally:
@@ -254,7 +263,7 @@ Open a **second terminal**:
 ```bash
 cd frontend
 npm install
-# Copy frontend/.env.example to frontend/.env
+cp .env.example .env            # macOS / Linux (Windows: copy .env.example .env)
 npm run dev
 ```
 
