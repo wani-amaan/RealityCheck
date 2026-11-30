@@ -2,6 +2,10 @@
 
 > **Don't Just Believe. Investigate.**
 
+[![RealityCheck CI](https://github.com/wani-amaan/RealityCheck/actions/workflows/tests.yml/badge.svg)](https://github.com/wani-amaan/RealityCheck/actions/workflows/tests.yml)
+
+**Live Demo:** [https://reality-check-kappa.vercel.app](https://reality-check-kappa.vercel.app) | **API Health:** [https://realitycheck-api-nmdf.onrender.com/api/health](https://realitycheck-api-nmdf.onrender.com/api/health)
+
 RealityCheck is an AI-assisted factual claim investigation platform built with **React**, **Vite**, **FastAPI**, and **SQLite**. Instead of returning an unsourced chat paragraph, it retrieves live external sources, deduplicates URLs, evaluates retrieved snippets against the claim, separates **Supporting**, **Contradicting**, **Contextual**, and **Insufficient** evidence, enforces strict citation URL verification, and documents explicit scope limitations.
 
 ---
