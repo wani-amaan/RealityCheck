@@ -403,3 +403,5 @@ A root `render.yaml` blueprint is included. In the Render dashboard:
 3. Never commit `.env` files, API keys, or local `.db` files.
 
 Licensed under the **MIT License** — see [LICENSE](./LICENSE) for full terms.
+
+**Author:** Amaan Qayum Wani ([GitHub](https://github.com/wani-amaan))
