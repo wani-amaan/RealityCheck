@@ -125,6 +125,7 @@ realitycheck/
 │   │   ├── core/
 │   │   │   ├── config.py         # Pydantic BaseSettings (.env loading)
 │   │   │   ├── deps.py           # Bearer JWT get_current_user dependency
+│   │   │   ├── rate_limit.py     # Sliding-window rate limiter
 │   │   │   └── security.py       # bcrypt hashing & PyJWT encode/decode
 │   │   ├── db/
 │   │   │   └── database.py       # SQLAlchemy engine, PRAGMA foreign_keys=ON, session
@@ -378,6 +379,8 @@ A root `render.yaml` blueprint is included. In the Render dashboard:
 * **CORS Policy**: Explicit allowed origins (`FRONTEND_URL` + localhost dev origins), explicit HTTP methods, and explicit headers (`Authorization`, `Content-Type`, `Accept`).
 * **URL Validation & XSS Prevention**: Backend rejects non-HTTP(S) schemes and private/loopback/link-local hosts; React renders all text safely without raw HTML injection and validates external links before rendering anchors (`rel="noopener noreferrer"`).
 * **No Fabricated Citations**: `validate_ai_response_and_citations()` rejects any response citing an unverified URL or invalid assessment enum before writing to the database.
+* **Rate Limiting**: In-memory sliding-window throttling (`429 Too Many Requests` + `Retry-After`) protects `/api/auth/register`, `/api/auth/login`, `/api/search`, and `/api/investigations`.
+* **Indirect Prompt-Injection Guard**: Retrieved snippets and metadata are wrapped inside `<untrusted_source>` delimiters with escaped closing tags and explicit system-prompt instructions to ignore embedded commands.
 
 ---
 
@@ -387,6 +390,7 @@ A root `render.yaml` blueprint is included. In the Render dashboard:
 * **In-Memory Auth Session**: Because JWTs are stored only in JS/React memory (to prevent token theft from Web Storage), refreshing the browser page clears the active session and requires signing in again.
 * **Snippet-Level Analysis**: Evidence evaluation is based on retrieved search snippets and Wikipedia extracts rather than scraping full-text academic PDFs or paywalled studies.
 * **Free-Tier Render Storage**: Ephemeral SQLite storage resets across container restarts unless backed by a Render Persistent Disk or PostgreSQL.
+* **Per-Process Rate Limiting**: The sliding-window rate limiter stores counters in process memory (suitable for single-worker Render Free; multi-worker deployments would share state via Redis).
 
 ### Future Improvements
 * `HttpOnly; Secure` refresh token cookies for persistent login across page refreshes.

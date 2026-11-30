@@ -14,6 +14,10 @@ import BrandMark from '../components/BrandMark.jsx';
 import { EDITORIAL_EASE } from '../components/MotionPrimitives.jsx';
 import Navbar from '../components/Navbar.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { getSafeHttpUrl } from '../utils/formatters.js';
+
+const FOOTER_AUTHOR_NAME = import.meta.env.VITE_AUTHOR_NAME?.trim() || '';
+const FOOTER_GITHUB_URL = getSafeHttpUrl(import.meta.env.VITE_GITHUB_URL?.trim() || '');
 
 const SAMPLE_REPORTS = [
   {
@@ -528,6 +532,24 @@ export default function LandingPage() {
             <p className="text-[12.5px] text-[#777970]">
               Don&apos;t Just Believe. Investigate. · Evidence assessments reflect retrieved sources.
             </p>
+            {FOOTER_AUTHOR_NAME ? (
+              <p className="text-[12px] text-[#777970]">
+                Built by{' '}
+                {FOOTER_GITHUB_URL ? (
+                  <a
+                    href={FOOTER_GITHUB_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-[#202522] underline decoration-[#DEDCD3] underline-offset-4 hover:text-[#245B49] hover:decoration-[#245B49] transition-colors"
+                  >
+                    {FOOTER_AUTHOR_NAME}
+                  </a>
+                ) : (
+                  <span className="font-medium text-[#202522]">{FOOTER_AUTHOR_NAME}</span>
+                )}{' '}
+                &middot; Apache-2.0 Open Source
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-wrap items-center gap-6 text-[13px] font-medium text-[#777970]">
@@ -537,6 +559,17 @@ export default function LandingPage() {
             <a href="#about" className="hover:text-[#202522] transition-colors">
               About
             </a>
+            {FOOTER_GITHUB_URL ? (
+              <a
+                href={FOOTER_GITHUB_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 hover:text-[#202522] transition-colors"
+              >
+                <span>GitHub</span>
+                <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+              </a>
+            ) : null}
             <Link to="/login" className="hover:text-[#202522] transition-colors">
               Login
             </Link>
