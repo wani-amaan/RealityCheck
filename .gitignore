@@ -40,3 +40,10 @@ env/
 .vscode/
 .idea/
 
+# Vite, TypeScript, Python & Windows caches
+.vite/
+*.tsbuildinfo
+.ruff_cache/
+*.egg-info/
+Thumbs.db
+desktop.ini
