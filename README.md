@@ -114,7 +114,7 @@ realitycheck/
 │   └── workflows/
 │       └── tests.yml             # GitHub Actions CI (pytest + vite build)
 ├── .gitignore                    # Excludes .env, .venv, node_modules, dist, *.db
-├── LICENSE                       # MIT License
+├── LICENSE                       # Apache-2.0 License
 ├── README.md
 ├── render.yaml                   # Render Web Service blueprint (rootDir: backend)
 ├── backend/
@@ -402,6 +402,6 @@ A root `render.yaml` blueprint is included. In the Render dashboard:
 2. Ensure backend tests (`pytest backend/tests -v`) and the frontend production build (`npm run build` in `frontend/`) pass without errors.
 3. Never commit `.env` files, API keys, or local `.db` files.
 
-Licensed under the **MIT License** — see [LICENSE](./LICENSE) for full terms.
+Licensed under the **Apache License 2.0** — see [LICENSE](./LICENSE) for full terms.
 
 **Author:** Amaan Qayum Wani ([GitHub](https://github.com/wani-amaan))
