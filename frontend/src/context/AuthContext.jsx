@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
+  deleteCurrentAccount,
   fetchCurrentUser,
   loginUser,
   registerUser,
@@ -78,6 +79,11 @@ export function AuthProvider({ children }) {
     }
   }, [token, logout]);
 
+  const deleteAccount = useCallback(async () => {
+    await deleteCurrentAccount();
+    logout();
+  }, [logout]);
+
   const value = {
     token,
     user,
@@ -87,6 +93,7 @@ export function AuthProvider({ children }) {
     register,
     refreshUser,
     logout,
+    deleteAccount,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

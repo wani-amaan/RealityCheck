@@ -89,3 +89,17 @@ def read_current_user(
 ) -> UserResponse:
     """Return the currently authenticated user's profile."""
     return UserResponse.model_validate(current_user)
+
+
+@router.delete(
+    "/me",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(rate_limit(scope="auth-delete", max_requests=10, window_seconds=60))],
+)
+def delete_current_user(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Permanently delete the authenticated user and cascade to their investigations and evidence."""
+    db.delete(current_user)
+    db.commit()

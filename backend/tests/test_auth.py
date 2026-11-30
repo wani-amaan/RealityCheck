@@ -2,8 +2,12 @@
 
 from datetime import timedelta
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.core.security import create_access_token
+from app.models.evidence import Evidence
+from app.models.investigation import Investigation
+from app.models.user import User
 
 
 def test_register_and_get_me(api_client: TestClient) -> None:
@@ -106,3 +110,84 @@ def test_login_rate_limit_returns_429_with_retry_after(api_client: TestClient) -
     assert limited.status_code == 429
     assert int(limited.headers["Retry-After"]) >= 1
     assert "Too many requests" in limited.json()["detail"]
+
+
+def test_delete_current_account_cascades_all_data(
+    api_client: TestClient,
+    isolated_session_factory,
+    monkeypatch,
+) -> None:
+    """Deleting /api/auth/me removes the user, investigations, and evidence records."""
+    from app.schemas.ai import (
+        AIAnalysisPayload,
+        AIEvidenceItem,
+        EvidenceClassification,
+        OverallAssessment,
+    )
+    from app.schemas.search import SearchResultItem
+
+    sample_src = SearchResultItem(
+        title="NOAA CO2 Trends",
+        url="https://gml.noaa.gov/ccgg/trends/",
+        publisher="gml.noaa.gov",
+        snippet="Continuous atmospheric carbon dioxide measurements at Mauna Loa since 1958.",
+        published_at="2024-04-01",
+    )
+    monkeypatch.setattr(
+        "app.services.investigation_service.search_claim",
+        lambda *_args, **_kwargs: ("tavily", [sample_src]),
+    )
+    monkeypatch.setattr(
+        "app.services.investigation_service.analyze_claim_evidence",
+        lambda *_args, **_kwargs: (
+            AIAnalysisPayload(
+                summary="Retrieved observatory source confirms CO2 measurements at Mauna Loa.",
+                assessment=OverallAssessment.STRONGLY_SUPPORTED,
+                limitations=["Snippets only."],
+                evidence=[
+                    AIEvidenceItem(
+                        source_url=sample_src.url,
+                        classification=EvidenceClassification.SUPPORTS,
+                        extracted_text=sample_src.snippet,
+                        explanation="Direct observatory series.",
+                    )
+                ],
+            ),
+            {sample_src.url: sample_src},
+        ),
+    )
+
+    reg = api_client.post(
+        "/api/auth/register",
+        json={
+            "name": "Delete Me",
+            "email": "delete.me@example.com",
+            "password": "strongpassword123",
+        },
+    )
+    assert reg.status_code == 201
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    created = api_client.post(
+        "/api/investigations",
+        headers=headers,
+        json={"claim": "Atmospheric CO2 is measured at Mauna Loa Observatory."},
+    )
+    assert created.status_code == 201
+
+    deleted = api_client.delete("/api/auth/me", headers=headers)
+    assert deleted.status_code == 204
+
+    assert api_client.get("/api/auth/me", headers=headers).status_code == 401
+    assert (
+        api_client.post(
+            "/api/auth/login",
+            json={"email": "delete.me@example.com", "password": "strongpassword123"},
+        ).status_code
+        == 401
+    )
+
+    with isolated_session_factory() as db:
+        assert db.scalars(select(User)).all() == []
+        assert db.scalars(select(Investigation)).all() == []
+        assert db.scalars(select(Evidence)).all() == []

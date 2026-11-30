@@ -231,6 +231,9 @@ export default function InvestigatePage() {
                     Minimum {MIN_CLAIM_LENGTH} characters · Current trimmed length:{' '}
                     <span className="tabular-nums text-[#202522]">{trimmedLength}</span>
                   </p>
+                  <p className="mt-1.5 text-[12px] text-[#777970] leading-relaxed">
+                    Submitted claims are sent to external search and AI providers for source retrieval and analysis, and reports stay private to your account until deleted.
+                  </p>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">

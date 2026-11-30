@@ -94,6 +94,10 @@ export async function fetchCurrentUser() {
   return response.data;
 }
 
+export async function deleteCurrentAccount() {
+  await api.delete('/api/auth/me');
+}
+
 export async function fetchDashboard() {
   const response = await api.get('/api/dashboard');
   return response.data;

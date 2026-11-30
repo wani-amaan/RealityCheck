@@ -116,6 +116,7 @@ realitycheck/
 ├── .gitignore                    # Excludes .env, .venv, node_modules, dist, *.db
 ├── LICENSE                       # Apache-2.0 License
 ├── README.md
+├── SECURITY.md                   # Security & data-handling policy
 ├── render.yaml                   # Render Web Service blueprint (rootDir: backend)
 ├── backend/
 │   ├── .env.example              # Backend environment template (placeholders only)
@@ -202,6 +203,7 @@ SQLite is configured with `PRAGMA foreign_keys=ON` on every connection and three
 | `POST` | `/api/auth/register` | No | Registers a new user (`201`), rejects duplicate email (`409`) |
 | `POST` | `/api/auth/login` | No | Authenticates email/password and returns JWT (`200` / `401`) |
 | `GET` | `/api/auth/me` | Bearer | Returns the authenticated user's profile (`200` / `401`) |
+| `DELETE` | `/api/auth/me` | Bearer | Permanently deletes user account and cascades all reports (`204`) |
 | `GET` | `/api/dashboard` | Bearer | Returns user name, `total_investigations`, `completed_investigations`, recent reports, and recent assessment labels |
 | `POST` | `/api/search` | Bearer | Previews deduplicated search sources for a query (`200` / `400` / `422` / `424`) |
 | `POST` | `/api/investigations` | Bearer | Runs search, AI analysis, citation verification, and persists dossier (`201`) |

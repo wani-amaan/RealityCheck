@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { NavLink, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -6,10 +7,13 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { extractApiError } from '../services/api.js';
 import BrandMark from './BrandMark.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
 import { EDITORIAL_EASE } from './MotionPrimitives.jsx';
 
 const NAV_ITEMS = [
@@ -19,13 +23,32 @@ const NAV_ITEMS = [
 ];
 
 export default function Sidebar({ mobileOpen = false, onClose }) {
-  const { user, logout } = useAuth();
+  const { user, logout, deleteAccount } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const handleLogout = () => {
     logout();
     navigate('/', { replace: true });
+  };
+
+  const handleConfirmDeleteAccount = async () => {
+    setDeleteError('');
+    setDeletingAccount(true);
+    try {
+      await deleteAccount();
+      setDeleteDialogOpen(false);
+      onClose?.();
+      navigate('/', { replace: true });
+    } catch (err) {
+      setDeleteError(extractApiError(err, 'Unable to delete your account right now.'));
+      setDeleteDialogOpen(false);
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   const navContent = (
@@ -116,6 +139,22 @@ export default function Sidebar({ mobileOpen = false, onClose }) {
           <LogOut className="w-3.5 h-3.5 text-[#777970]" aria-hidden="true" />
           <span>Logout</span>
         </motion.button>
+        {deleteError ? (
+          <p role="alert" className="px-1 text-[11px] text-[#8F352E] leading-snug">
+            {deleteError}
+          </p>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => {
+            setDeleteError('');
+            setDeleteDialogOpen(true);
+          }}
+          className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-[11.5px] font-medium text-[#777970] hover:text-[#8F352E] transition-colors cursor-pointer"
+        >
+          <Trash2 className="w-3 h-3" aria-hidden="true" />
+          <span>Delete account</span>
+        </button>
       </div>
     </div>
   );
@@ -148,6 +187,20 @@ export default function Sidebar({ mobileOpen = false, onClose }) {
           </div>
         ) : null}
       </AnimatePresence>
+
+      <ConfirmDialog
+        open={deleteDialogOpen}
+        title="Delete account permanently?"
+        description="This permanently deletes your RealityCheck account along with every saved investigation and evidence record. This action cannot be undone."
+        confirmLabel="Delete account"
+        loading={deletingAccount}
+        onConfirm={handleConfirmDeleteAccount}
+        onCancel={() => {
+          if (!deletingAccount) {
+            setDeleteDialogOpen(false);
+          }
+        }}
+      />
     </>
   );
 }

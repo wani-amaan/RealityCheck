@@ -257,6 +257,9 @@ export default function RegisterPage() {
                   </>
                 )}
               </motion.button>
+              <p className="text-[11.5px] text-[#777970] leading-relaxed text-center pt-1">
+                We store only your name, email, hashed password, and saved dossiers. Submitted claims are sent to external search and AI providers for analysis; you can delete reports or your account anytime.
+              </p>
             </form>
 
             <p className="mt-7 pt-5 border-t border-[#DEDCD3] text-[13px] text-[#777970] text-center">
