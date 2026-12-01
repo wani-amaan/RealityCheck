@@ -88,7 +88,6 @@ export default function InvestigatePage() {
     try {
       const data = await previewSearchSources({
         query: cleaned,
-        maxResults: 7,
         signal: controller.signal,
       });
       if (isMountedRef.current) {
@@ -153,6 +152,13 @@ export default function InvestigatePage() {
     setClaim(example);
   };
 
+  const handleTextareaKeyDown = (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      event.preventDefault();
+      handleSubmit(event);
+    }
+  };
+
   const busy = submitting || searching;
 
   return (
@@ -208,13 +214,27 @@ export default function InvestigatePage() {
                     >
                       Claim or statement to investigate
                     </label>
-                    <span
-                      className={`text-[12px] font-mono tabular-nums ${
-                        remaining < 100 ? 'text-[#8F352E] font-medium' : 'text-[#777970]'
-                      }`}
-                    >
-                      {claim.length.toLocaleString()} / {MAX_CLAIM_LENGTH.toLocaleString()}
-                    </span>
+                    <div className="flex items-center gap-3">
+                      {claim.length > 0 && !busy ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setClaim('');
+                            setError('');
+                          }}
+                          className="text-[12px] font-medium text-[#777970] hover:text-[#202522] transition-colors cursor-pointer"
+                        >
+                          Clear
+                        </button>
+                      ) : null}
+                      <span
+                        className={`text-[12px] font-mono tabular-nums ${
+                          remaining < 100 ? 'text-[#8F352E] font-medium' : 'text-[#777970]'
+                        }`}
+                      >
+                        {claim.length.toLocaleString()} / {MAX_CLAIM_LENGTH.toLocaleString()}
+                      </span>
+                    </div>
                   </div>
 
                   <textarea
@@ -223,42 +243,44 @@ export default function InvestigatePage() {
                     maxLength={MAX_CLAIM_LENGTH}
                     value={claim}
                     onChange={(e) => setClaim(e.target.value)}
+                    onKeyDown={handleTextareaKeyDown}
                     disabled={busy}
                     placeholder="Example: Global solar electricity generation surpassed 1,500 terawatt-hours in 2023."
                     className="w-full rounded-md bg-[#F5F2EA]/50 border border-[#DEDCD3] focus:border-[#245B49] px-4 py-3.5 text-[15px] text-[#202522] placeholder:text-[#777970]/65 focus:outline-none transition-colors leading-relaxed resize-y"
                   />
-                  <p className="mt-2 text-[12px] font-mono text-[#777970]">
-                    Minimum {MIN_CLAIM_LENGTH} characters · Current trimmed length:{' '}
-                    <span className="tabular-nums text-[#202522]">{trimmedLength}</span>
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12px] font-mono text-[#777970]">
+                    <p>
+                      Minimum {MIN_CLAIM_LENGTH} characters · Current trimmed length:{' '}
+                      <span className="tabular-nums text-[#202522]">{trimmedLength}</span>
+                    </p>
+                    <span>Ctrl / ⌘ + Enter to investigate</span>
+                  </div>
                   <p className="mt-1.5 text-[12px] text-[#777970] leading-relaxed">
                     Submitted claims are sent to external search and AI providers for source retrieval and analysis, and reports stay private to your account until deleted.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
-                  <div>
-                    <label
-                      htmlFor="claim-category"
-                      className="block text-[13px] font-medium text-[#202522] mb-2"
-                    >
-                      Category{' '}
-                      <span className="text-[#777970] font-normal">(optional)</span>
-                    </label>
-                    <select
-                      id="claim-category"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      disabled={busy}
-                      className="w-full rounded-md bg-[#F5F2EA]/50 border border-[#DEDCD3] focus:border-[#245B49] px-3.5 py-2.5 text-[13.5px] text-[#202522] focus:outline-none transition-colors"
-                    >
-                      {CATEGORIES.map((cat) => (
-                        <option key={cat || 'none'} value={cat}>
-                          {cat || 'Select a category (optional)'}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="max-w-xs">
+                  <label
+                    htmlFor="claim-category"
+                    className="block text-[13px] font-medium text-[#202522] mb-2"
+                  >
+                    Category{' '}
+                    <span className="text-[#777970] font-normal">(optional)</span>
+                  </label>
+                  <select
+                    id="claim-category"
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    disabled={busy}
+                    className="w-full rounded-md bg-[#F5F2EA]/50 border border-[#DEDCD3] focus:border-[#245B49] px-3.5 py-2.5 text-[13.5px] text-[#202522] focus:outline-none transition-colors"
+                  >
+                    {CATEGORIES.map((cat) => (
+                      <option key={cat || 'none'} value={cat}>
+                        {cat || 'Select a category (optional)'}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="pt-5 border-t border-[#DEDCD3] flex flex-wrap items-center justify-between gap-3">
@@ -336,42 +358,56 @@ export default function InvestigatePage() {
                 No valid results were returned by the search provider for this query.
               </p>
             ) : (
-              <div className="divide-y divide-[#DEDCD3]">
-                {searchResult.results.map((item) => (
-                  <article key={item.url} className="py-4 first:pt-0 last:pb-0 space-y-1.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <h3 className="font-serif text-[18px] font-medium text-[#202522] leading-snug">
-                        {item.title}
-                      </h3>
-                      {getSafeHttpUrl(item.url) ? (
-                        <a
-                          href={getSafeHttpUrl(item.url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[12px] font-medium text-[#245B49] hover:text-[#1B4739] whitespace-nowrap shrink-0"
-                        >
-                          <span>Source</span>
-                          <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                        </a>
-                      ) : null}
-                    </div>
+              <>
+                <div className="divide-y divide-[#DEDCD3]">
+                  {searchResult.results.map((item) => (
+                    <article key={item.url} className="py-4 first:pt-0 last:pb-0 space-y-1.5">
+                      <div className="flex items-start justify-between gap-3">
+                        <h3 className="font-serif text-[18px] font-medium text-[#202522] leading-snug">
+                          {item.title}
+                        </h3>
+                        {getSafeHttpUrl(item.url) ? (
+                          <a
+                            href={getSafeHttpUrl(item.url)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[12px] font-medium text-[#245B49] hover:text-[#1B4739] whitespace-nowrap shrink-0"
+                          >
+                            <span>Source</span>
+                            <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                          </a>
+                        ) : null}
+                      </div>
 
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#777970]">
-                      <span className="text-[#202522]">{item.publisher}</span>
-                      {item.published_at ? (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="tabular-nums">{item.published_at}</span>
-                        </>
-                      ) : null}
-                    </div>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#777970]">
+                        <span className="text-[#202522] font-medium">{item.publisher}</span>
+                        {item.published_at ? (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="tabular-nums">{item.published_at}</span>
+                          </>
+                        ) : null}
+                      </div>
 
-                    <p className="text-[13.5px] text-[#777970] leading-relaxed">
-                      {item.snippet}
-                    </p>
-                  </article>
-                ))}
-              </div>
+                      <p className="text-[13.5px] text-[#777970] leading-relaxed">
+                        {item.snippet}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+
+                <div className="pt-4 border-t border-[#DEDCD3] flex justify-end">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleSubmit}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 text-[13px] font-semibold rounded-md bg-[#245B49] hover:bg-[#1B4739] disabled:opacity-60 text-[#FFFEFA] transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Search className="w-4 h-4" aria-hidden="true" />
+                    <span>Run full investigation</span>
+                  </button>
+                </div>
+              </>
             )}
           </section>
         ) : null}

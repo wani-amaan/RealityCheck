@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
   ExternalLink,
   HelpCircle,
   Info,
@@ -53,10 +55,31 @@ function getDisplayPublisher(publisher, safeUrl) {
   return 'External source';
 }
 
-export default function EvidenceCard({ item, index = 0 }) {
+function getCompactUrlLabel(safeUrl) {
+  if (!safeUrl) return '';
+  try {
+    const parsed = new URL(safeUrl);
+    const host = parsed.hostname.replace(/^www\./, '');
+    const path = parsed.pathname === '/' ? '' : parsed.pathname;
+    return `${host}${path}`;
+  } catch {
+    return safeUrl;
+  }
+}
+
+export default function EvidenceCard({ item, index = 0, expandSignal = null }) {
   const [expanded, setExpanded] = useState(true);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  useEffect(() => {
+    if (expandSignal && typeof expandSignal.expanded === 'boolean') {
+      setExpanded(expandSignal.expanded);
+    }
+  }, [expandSignal]);
+
   const safeUrl = getSafeHttpUrl(item?.url);
   const publisher = getDisplayPublisher(item?.publisher, safeUrl);
+  const compactUrl = getCompactUrlLabel(safeUrl);
   const meta = CLASSIFICATION_META[item?.classification] || {
     label: item?.classification || 'Unclassified',
     icon: AlertCircle,
@@ -64,6 +87,17 @@ export default function EvidenceCard({ item, index = 0 }) {
     surfaceTint: 'bg-[#F5F2EA]',
   };
   const ClassificationIcon = meta.icon;
+
+  const handleCopyUrl = async () => {
+    if (!safeUrl || !navigator?.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(safeUrl);
+      setCopiedUrl(true);
+      setTimeout(() => setCopiedUrl(false), 1600);
+    } catch {
+      // Clipboard write unavailable in non-secure contexts
+    }
+  };
 
   return (
     <motion.article
@@ -100,6 +134,7 @@ export default function EvidenceCard({ item, index = 0 }) {
 
             <button
               type="button"
+              data-no-print="true"
               onClick={() => setExpanded((prev) => !prev)}
               aria-expanded={expanded}
               aria-label={expanded ? 'Collapse evidence details' : 'Expand evidence details'}
@@ -145,18 +180,40 @@ export default function EvidenceCard({ item, index = 0 }) {
                 <div className="pt-3 border-t border-[#DEDCD3]/75 flex flex-wrap items-center justify-between gap-3">
                   {safeUrl ? (
                     <>
-                      <span className="text-[11px] font-mono text-[#777970] truncate max-w-full sm:max-w-md">
-                        {safeUrl}
-                      </span>
-                      <a
-                        href={safeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#DEDCD3] bg-[#F5F2EA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#245B49] transition-colors whitespace-nowrap shrink-0"
+                      <span
+                        title={safeUrl}
+                        className="text-[11px] font-mono text-[#777970] truncate max-w-full sm:max-w-md"
                       >
-                        <span>View original source</span>
-                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                      </a>
+                        {compactUrl}
+                      </span>
+                      <div data-no-print="true" className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={handleCopyUrl}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#777970] hover:text-[#202522] transition-colors whitespace-nowrap cursor-pointer"
+                        >
+                          {copiedUrl ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-[#245B49]" aria-hidden="true" />
+                              <span className="text-[#245B49]">Copied link</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Copy link</span>
+                            </>
+                          )}
+                        </button>
+                        <a
+                          href={safeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#DEDCD3] bg-[#F5F2EA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#245B49] transition-colors whitespace-nowrap shrink-0"
+                        >
+                          <span>View original source</span>
+                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                        </a>
+                      </div>
                     </>
                   ) : (
                     <span className="text-[12px] font-mono text-[#777970]">
@@ -172,3 +229,4 @@ export default function EvidenceCard({ item, index = 0 }) {
     </motion.article>
   );
 }
+

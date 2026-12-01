@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  ChevronsDownUp,
   Clock,
+  Copy,
   HelpCircle,
   Info,
   PlusCircle,
+  Printer,
   Scale,
   Trash2,
   XCircle,
@@ -68,6 +72,8 @@ export default function InvestigationDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
+  const [expandSignal, setExpandSignal] = useState(null);
+  const [copiedBrief, setCopiedBrief] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -143,6 +149,49 @@ export default function InvestigationDetailPage() {
     );
   }, [activeFilter, groupedEvidence.insufficient.length]);
 
+  const allExpanded = expandSignal ? expandSignal.expanded : true;
+
+  const handleToggleExpandAll = () => {
+    setExpandSignal((prev) => ({
+      expanded: prev ? !prev.expanded : false,
+      seq: (prev?.seq || 0) + 1,
+    }));
+  };
+
+  const handleCopyBrief = async () => {
+    if (!investigation || !navigator?.clipboard?.writeText) return;
+    const lines = [
+      `REALITYCHECK INVESTIGATION #${investigation.id}`,
+      `Claim: "${investigation.original_claim}"`,
+      `Assessment: ${investigation.assessment || 'Insufficient evidence'}`,
+      `Date: ${formatDateTime(investigation.created_at)}`,
+      '',
+      'Summary:',
+      investigation.summary || '',
+    ];
+    if (investigation.limitations?.length) {
+      lines.push('', 'Limitations:');
+      for (const lim of investigation.limitations) {
+        lines.push(`- ${lim}`);
+      }
+    }
+    if (investigation.evidence_items?.length) {
+      lines.push('', 'Cited Sources:');
+      for (const ev of investigation.evidence_items) {
+        lines.push(
+          `- [${ev.classification}] ${ev.title || ev.publisher || 'Source'} (${ev.url})`
+        );
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedBrief(true);
+      setTimeout(() => setCopiedBrief(false), 1800);
+    } catch {
+      // Clipboard write unavailable in non-secure contexts
+    }
+  };
+
   const handleDeleteReport = async () => {
     if (!investigation?.id || deleting) return;
     setDeleting(true);
@@ -160,7 +209,10 @@ export default function InvestigationDetailPage() {
   return (
     <AppShell title={`Report #${id}`} breadcrumb="Investigations">
       <PageTransition className="space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          data-no-print="true"
+          className="flex flex-wrap items-center justify-between gap-3"
+        >
           <Link
             to="/history"
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#777970] hover:text-[#202522] transition-colors whitespace-nowrap"
@@ -171,6 +223,33 @@ export default function InvestigationDetailPage() {
 
           {investigation ? (
             <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleCopyBrief}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedBrief ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#245B49]" aria-hidden="true" />
+                    <span className="text-[#245B49]">Copied brief</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 text-[#777970]" aria-hidden="true" />
+                    <span>Copy brief</span>
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Printer className="w-3.5 h-3.5 text-[#777970]" aria-hidden="true" />
+                <span>Print dossier</span>
+              </button>
+
               <Link
                 to="/investigate"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] transition-colors whitespace-nowrap"
@@ -230,7 +309,7 @@ export default function InvestigationDetailPage() {
                 </h1>
               </div>
 
-              <div className="rounded-md border border-[#DEDCD3] bg-[#F5F2EA]/75 p-5 flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="rounded-md border border-[#DEDCD3] bg-[#F5F2EA]/75 p-5 space-y-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2 text-[11px] font-mono text-[#777970]">
                     <Scale className="w-3.5 h-3.5 text-[#245B49]" aria-hidden="true" />
@@ -244,6 +323,74 @@ export default function InvestigationDetailPage() {
                     investigation—not absolute truth or unretrieved primary studies.
                   </p>
                 </div>
+
+                {totalSources > 0 ? (
+                  <div className="pt-3.5 border-t border-[#DEDCD3]/80 space-y-2.5">
+                    <div
+                      className="h-1.5 w-full rounded-sm overflow-hidden bg-[#EFECE3] flex"
+                      role="img"
+                      aria-label={`Retrieved evidence distribution across ${totalSources} sources`}
+                    >
+                      {[
+                        { key: 'supports', color: 'bg-[#245B49]' },
+                        { key: 'contradicts', color: 'bg-[#8F352E]' },
+                        { key: 'contextual', color: 'bg-[#A6842D]' },
+                        { key: 'insufficient', color: 'bg-[#9E9C93]' },
+                      ].map((seg) => {
+                        const count = groupedEvidence[seg.key].length;
+                        if (!count) return null;
+                        return (
+                          <button
+                            key={seg.key}
+                            type="button"
+                            onClick={() => setActiveFilter(seg.key)}
+                            style={{ width: `${(count / totalSources) * 100}%` }}
+                            title={`Filter ${seg.key} (${count})`}
+                            className={`h-full ${seg.color} hover:opacity-85 transition-opacity cursor-pointer`}
+                          />
+                        );
+                      })}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-mono tabular-nums text-[#777970]">
+                      <button
+                        type="button"
+                        onClick={() => setActiveFilter('supports')}
+                        className="hover:text-[#1D4A3B] transition-colors cursor-pointer"
+                      >
+                        Supporting {groupedEvidence.supports.length}
+                      </button>
+                      <span aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveFilter('contradicts')}
+                        className="hover:text-[#6E2924] transition-colors cursor-pointer"
+                      >
+                        Contradicting {groupedEvidence.contradicts.length}
+                      </button>
+                      <span aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveFilter('contextual')}
+                        className="hover:text-[#5C491F] transition-colors cursor-pointer"
+                      >
+                        Contextual {groupedEvidence.contextual.length}
+                      </button>
+                      {groupedEvidence.insufficient.length > 0 ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <button
+                            type="button"
+                            onClick={() => setActiveFilter('insufficient')}
+                            className="hover:text-[#202522] transition-colors cursor-pointer"
+                          >
+                            Insufficient {groupedEvidence.insufficient.length}
+                          </button>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               <div className="pt-2 space-y-2">
@@ -291,44 +438,60 @@ export default function InvestigationDetailPage() {
                   </div>
 
                   <div
-                    className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-[#FFFEFA] border border-[#DEDCD3] self-start"
-                    role="tablist"
-                    aria-label="Filter evidence classification"
+                    data-no-print="true"
+                    className="flex flex-wrap items-center gap-2 self-start"
                   >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={activeFilter === 'all'}
-                      onClick={() => setActiveFilter('all')}
-                      className={`px-3 py-1.5 text-[12px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
-                        activeFilter === 'all'
-                          ? 'bg-[#245B49] text-[#FFFEFA]'
-                          : 'text-[#777970] hover:text-[#202522]'
-                      }`}
+                    <div
+                      className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-[#FFFEFA] border border-[#DEDCD3]"
+                      role="tablist"
+                      aria-label="Filter evidence classification"
                     >
-                      All (<span className="font-mono tabular-nums">{totalSources}</span>)
-                    </button>
-                    {EVIDENCE_SECTIONS.map((section) => {
-                      const count = groupedEvidence[section.key].length;
-                      if (section.key === 'insufficient' && count === 0) return null;
-                      return (
-                        <button
-                          key={section.key}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeFilter === section.key}
-                          onClick={() => setActiveFilter(section.key)}
-                          className={`px-3 py-1.5 text-[12px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
-                            activeFilter === section.key
-                              ? 'bg-[#245B49] text-[#FFFEFA]'
-                              : 'text-[#777970] hover:text-[#202522]'
-                          }`}
-                        >
-                          {section.title.replace(' evidence', '')} (
-                          <span className="font-mono tabular-nums">{count}</span>)
-                        </button>
-                      );
-                    })}
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeFilter === 'all'}
+                        onClick={() => setActiveFilter('all')}
+                        className={`px-3 py-1.5 text-[12px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                          activeFilter === 'all'
+                            ? 'bg-[#245B49] text-[#FFFEFA]'
+                            : 'text-[#777970] hover:text-[#202522]'
+                        }`}
+                      >
+                        All (<span className="font-mono tabular-nums">{totalSources}</span>)
+                      </button>
+                      {EVIDENCE_SECTIONS.map((section) => {
+                        const count = groupedEvidence[section.key].length;
+                        if (section.key === 'insufficient' && count === 0) return null;
+                        return (
+                          <button
+                            key={section.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeFilter === section.key}
+                            onClick={() => setActiveFilter(section.key)}
+                            className={`px-3 py-1.5 text-[12px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
+                              activeFilter === section.key
+                                ? 'bg-[#245B49] text-[#FFFEFA]'
+                                : 'text-[#777970] hover:text-[#202522]'
+                            }`}
+                          >
+                            {section.title.replace(' evidence', '')} (
+                            <span className="font-mono tabular-nums">{count}</span>)
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {totalSources > 0 ? (
+                      <button
+                        type="button"
+                        onClick={handleToggleExpandAll}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#777970] hover:text-[#202522] transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <ChevronsDownUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{allExpanded ? 'Collapse all' : 'Expand all'}</span>
+                      </button>
+                    ) : null}
                   </div>
                 </div>
 
@@ -362,7 +525,12 @@ export default function InvestigationDetailPage() {
                         ) : (
                           <div className="space-y-4">
                             {items.map((item, idx) => (
-                              <EvidenceCard key={item.id} item={item} index={idx} />
+                              <EvidenceCard
+                                key={item.id}
+                                item={item}
+                                index={idx}
+                                expandSignal={expandSignal}
+                              />
                             ))}
                           </div>
                         )}
@@ -391,7 +559,10 @@ export default function InvestigationDetailPage() {
               </section>
             ) : null}
 
-            <footer className="pt-6 border-t border-[#DEDCD3] flex flex-wrap items-center justify-between gap-4">
+            <footer
+              data-no-print="true"
+              className="pt-6 border-t border-[#DEDCD3] flex flex-wrap items-center justify-between gap-4"
+            >
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   to="/history"

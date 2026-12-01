@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -232,67 +232,76 @@ export default function LandingPage() {
                     </div>
                   </div>
 
-                  <div className="p-5 sm:p-6 space-y-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1.5 flex-1 min-w-[200px]">
-                        <p className="font-mono text-[11px] text-[#777970]">
-                          Claim under review · {activeSample.category}
-                        </p>
-                        <h2 className="font-serif text-[22px] sm:text-[24px] font-medium text-[#202522] leading-snug">
-                          &ldquo;{activeSample.claim}&rdquo;
-                        </h2>
-                      </div>
-                      <AssessmentBadge assessment={activeSample.assessment} />
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-4 border-t border-[#DEDCD3]">
-                      <div className="rounded-md border border-[#C6D9CB] bg-[#DCE9DF]/60 p-3.5 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#1D4A3B]">
-                            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            Supporting
-                          </span>
-                          <span className="font-mono text-[10px] text-[#4C6457]">
-                            {activeSample.supporting.date}
-                          </span>
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={activeSample.id}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16, ease: EDITORIAL_EASE }}
+                      className="p-5 sm:p-6 space-y-5"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="space-y-1.5 flex-1 min-w-[200px]">
+                          <p className="font-mono text-[11px] text-[#777970]">
+                            Claim under review · {activeSample.category}
+                          </p>
+                          <h2 className="font-serif text-[22px] sm:text-[24px] font-medium text-[#202522] leading-snug">
+                            &ldquo;{activeSample.claim}&rdquo;
+                          </h2>
                         </div>
-                        <p className="text-[12px] font-semibold text-[#202522]">
-                          {activeSample.supporting.publisher}
-                        </p>
-                        <p className="text-[12.5px] text-[#202522]/85 leading-relaxed">
-                          {activeSample.supporting.excerpt}
-                        </p>
+                        <AssessmentBadge assessment={activeSample.assessment} />
                       </div>
 
-                      <div className="rounded-md border border-[#DFC3BD] bg-[#F1DEDA]/65 p-3.5 space-y-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#6E2924]">
-                            <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                            Contradicting
-                          </span>
-                          <span className="font-mono text-[10px] text-[#7D4B46]">
-                            {activeSample.contradicting.date}
-                          </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-4 border-t border-[#DEDCD3]">
+                        <div className="rounded-md border border-[#C6D9CB] bg-[#DCE9DF]/60 p-3.5 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#1D4A3B]">
+                              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              Supporting
+                            </span>
+                            <span className="font-mono text-[10px] text-[#4C6457]">
+                              {activeSample.supporting.date}
+                            </span>
+                          </div>
+                          <p className="text-[12px] font-semibold text-[#202522]">
+                            {activeSample.supporting.publisher}
+                          </p>
+                          <p className="text-[12.5px] text-[#202522]/85 leading-relaxed">
+                            {activeSample.supporting.excerpt}
+                          </p>
                         </div>
-                        <p className="text-[12px] font-semibold text-[#202522]">
-                          {activeSample.contradicting.publisher}
-                        </p>
-                        <p className="text-[12.5px] text-[#202522]/85 leading-relaxed">
-                          {activeSample.contradicting.excerpt}
-                        </p>
-                      </div>
-                    </div>
 
-                    <div className="rounded-md border border-[#DFCFA3] bg-[#F2E8CE]/60 px-3.5 py-2.5 flex items-start gap-2.5 text-[12.5px] text-[#4D3D1A] leading-relaxed">
-                      <Scale className="w-4 h-4 shrink-0 mt-0.5 text-[#5C491F]" aria-hidden="true" />
-                      <div>
-                        <span className="font-mono text-[11px] font-medium mr-1.5">
-                          Contextual note:
-                        </span>
-                        <span>{activeSample.contextualNote}</span>
+                        <div className="rounded-md border border-[#DFC3BD] bg-[#F1DEDA]/65 p-3.5 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#6E2924]">
+                              <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                              Contradicting
+                            </span>
+                            <span className="font-mono text-[10px] text-[#7D4B46]">
+                              {activeSample.contradicting.date}
+                            </span>
+                          </div>
+                          <p className="text-[12px] font-semibold text-[#202522]">
+                            {activeSample.contradicting.publisher}
+                          </p>
+                          <p className="text-[12.5px] text-[#202522]/85 leading-relaxed">
+                            {activeSample.contradicting.excerpt}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+
+                      <div className="rounded-md border border-[#DFCFA3] bg-[#F2E8CE]/60 px-3.5 py-2.5 flex items-start gap-2.5 text-[12.5px] text-[#4D3D1A] leading-relaxed">
+                        <Scale className="w-4 h-4 shrink-0 mt-0.5 text-[#5C491F]" aria-hidden="true" />
+                        <div>
+                          <span className="font-mono text-[11px] font-medium mr-1.5">
+                            Contextual note:
+                          </span>
+                          <span>{activeSample.contextualNote}</span>
+                        </div>
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
                 </div>
 
                 <div className="mt-3 px-1 flex items-center justify-between text-[11px] font-mono text-[#777970]">
