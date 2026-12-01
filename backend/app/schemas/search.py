@@ -26,6 +26,9 @@ class SearchResultItem(BaseModel):
     publisher: str
     snippet: str
     published_at: str | None = None
+    source_tier: str | None = None
+    document_type: str | None = None
+    jurisdiction: str | None = None
 
 
 class SearchQueryResponse(BaseModel):

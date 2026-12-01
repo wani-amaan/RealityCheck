@@ -449,3 +449,78 @@ def test_publisher_diversity_caps_single_domain_and_backfills() -> None:
     assert publishers.count("iea.org") == 2
     assert "nature.com" in publishers
     assert "data.gov" in publishers
+
+
+def test_historical_years_and_two_letter_acronyms_preserved() -> None:
+    """Two-letter uppercase acronyms (US/UK/EU/EV) and historical years (1776/1815) are preserved."""
+    from app.services.search_service import _build_provider_search_query, extract_keywords
+
+    claim = (
+        "Following the 1763 Treaty of Paris and the 1815 Battle of Waterloo, UK and US legal scholars "
+        "debated whether EU trade charters descended from the 1215 Magna Carta rather than later royal decrees."
+    )
+    kws = extract_keywords(claim)
+    assert "UK" in kws
+    assert "US" in kws
+    assert "EU" in kws
+    query = _build_provider_search_query(claim, force_distill=True)
+    for year in ("1763", "1815", "1215"):
+        assert year in query
+    assert canonicalize_url("https://en.wikipedia.org/wiki/Roe_v._Wade%27s_legacy") == canonicalize_url(
+        "https://en.wikipedia.org/wiki/Roe_v._Wade's_legacy"
+    )
+
+
+def test_source_tier_classification_and_authoritative_ranking() -> None:
+    """Primary official, institutional, and peer-reviewed sources rank ahead of UGC/video when prefer_authoritative=True."""
+    from app.services.search_service import classify_source_tier
+
+    assert classify_source_tier("sci.gov.in") == (5, "primary_official")
+    assert classify_source_tier("supremecourt.gov") == (5, "primary_official")
+    assert classify_source_tier("archives.gov") == (4, "recognised_institution")
+    assert classify_source_tier("nature.com") == (3, "peer_reviewed_academic")
+    assert classify_source_tier("britannica.com") == (2, "authoritative_secondary")
+    assert classify_source_tier("randomhistoryblog.org") == (1, "general_web")
+    assert classify_source_tier("youtube.com") == (0, "low_confidence")
+    assert classify_source_tier("study.com") == (0, "low_confidence")
+
+    raw_items = [
+        {
+            "title": "History Explained Video",
+            "url": "https://www.youtube.com/watch?v=12345",
+            "snippet": "Video summary covering historical treaties and constitutional debates.",
+        },
+        {
+            "title": "Homework Flashcard Overview",
+            "url": "https://study.com/academy/lesson/example.html",
+            "snippet": "Student summary card discussing major legal and historical developments.",
+        },
+        {
+            "title": "Encyclopedic Historical Entry",
+            "url": "https://www.britannica.com/event/example-history",
+            "snippet": "Peer-reviewed reference overview with primary treaty dates and context.",
+        },
+        {
+            "title": "National Archives Primary Record",
+            "url": "https://www.archives.gov/founding-docs/example",
+            "snippet": "Official primary historical transcript maintained by the National Archives.",
+        },
+    ]
+
+    ranked = normalize_and_deduplicate(raw_items, limit=4, prefer_authoritative=True)
+    publishers = [item.publisher for item in ranked]
+    assert publishers == ["archives.gov", "britannica.com", "youtube.com", "study.com"]
+    assert ranked[0].source_tier == "recognised_institution"
+    assert ranked[-1].source_tier == "low_confidence"
+
+
+def test_two_letter_uppercase_stopwords_filtered() -> None:
+    """Two-letter uppercase stopwords (IN/OF/TO) are dropped while meaningful acronyms (US/UK/EV) remain."""
+    from app.services.search_service import extract_keywords
+
+    kws = extract_keywords("IN THE US OF A AND UK POLICY FOR EV GROWTH")
+    assert "US" in kws
+    assert "UK" in kws
+    assert "EV" in kws
+    assert "IN" not in kws
+    assert "OF" not in kws

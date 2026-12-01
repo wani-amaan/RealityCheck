@@ -427,7 +427,7 @@ def test_user_prompt_isolates_untrusted_source_and_escapes_breakout_tags() -> No
     )
 
     prompt = _build_user_prompt("Sample factual claim.", [injected_source])
-    assert '<untrusted_source index="1">' in prompt
+    assert '<untrusted_source index="1" ' in prompt
     assert prompt.lower().count("</untrusted_source>") == 1
     assert prompt.count("[/untrusted_source>") == 2
     assert "</UNTRUSTED_SOURCE>" not in prompt
@@ -444,9 +444,9 @@ def test_gemini_503_and_timeout_fails_over_to_healthy_flash_model() -> None:
         path = request.url.path
         model_name = path.split("/models/")[-1].split(":")[0]
         called_models.append(model_name)
-        if model_name == "gemini-3.6-flash":
-            return httpx.Response(503, json={"error": {"message": "high demand"}})
         if model_name == "gemini-flash-lite-latest":
+            return httpx.Response(503, json={"error": {"message": "high demand"}})
+        if model_name == "gemini-3.5-flash-lite":
             return httpx.Response(
                 200,
                 json={
@@ -479,13 +479,188 @@ def test_gemini_503_and_timeout_fails_over_to_healthy_flash_model() -> None:
             )
         raise AssertionError(f"Unexpected fallback model attempt: {model_name}")
 
-    settings = Settings(_env_file=None, ai_api_key="", gemini_api_key="AQ.test-gemini-key", ai_model="gpt-4o-mini")
+    settings = Settings(
+        _env_file=None,
+        ai_api_key="",
+        gemini_api_key="AQ.test-gemini-key",
+        ai_model="gpt-4o-mini",
+    )
     payload, matched = analyze_claim_evidence(
         "CO2 is measured at Mauna Loa.",
         SAMPLE_SOURCES,
         settings=settings,
         transport=httpx.MockTransport(mock_handler),
     )
-    assert called_models == ["gemini-3.6-flash", "gemini-flash-lite-latest"]
+    assert called_models == ["gemini-flash-lite-latest", "gemini-3.5-flash-lite"]
     assert payload.assessment.value == "Strongly supported by retrieved evidence"
     assert "https://gml.noaa.gov/ccgg/trends/" in matched
+
+
+def test_prose_wrapped_json_and_citation_failover_resilience() -> None:
+    """TEST MOCK: Validation error on candidate 1 fails over cleanly and prose-wrapped JSON parses."""
+    called_models: list[str] = []
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        model_name = request.url.path.split("/models/")[-1].split(":")[0]
+        called_models.append(model_name)
+        if model_name == "gemini-flash-lite-latest":
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [
+                        {
+                            "content": {
+                                "parts": [
+                                    {
+                                        "text": json.dumps(
+                                            {
+                                                "summary": "Bad citation on first model.",
+                                                "assessment": "Mixed evidence",
+                                                "limitations": ["Only snippets."],
+                                                "evidence": [
+                                                    {
+                                                        "source_url": "https://fake-hallucinated.example.com/nope",
+                                                        "classification": "supports",
+                                                        "extracted_text": "Fabricated.",
+                                                        "explanation": "Should trigger failover.",
+                                                    }
+                                                ],
+                                            }
+                                        )
+                                    }
+                                ]
+                            }
+                        }
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": "Here is the verified report:\n"
+                                    + json.dumps(
+                                        {
+                                            "summary": "Recovered valid citation with prose wrapper.",
+                                            "assessment": "Strongly supported by retrieved evidence",
+                                            "limitations": [f"Limit {i}" for i in range(14)],
+                                            "evidence": [
+                                                {
+                                                    "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                                                    "classification": "supports",
+                                                    "extracted_text": SAMPLE_SOURCES[0].snippet,
+                                                    "explanation": "Verified NOAA snippet.",
+                                                }
+                                            ],
+                                        }
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    settings = Settings(
+        _env_file=None,
+        ai_api_key="",
+        gemini_api_key="AQ.test-gemini-key",
+        ai_model="gpt-4o-mini",
+    )
+    payload, _ = analyze_claim_evidence(
+        "CO2 is measured at Mauna Loa.",
+        SAMPLE_SOURCES,
+        settings=settings,
+        transport=httpx.MockTransport(mock_handler),
+    )
+    assert called_models == ["gemini-flash-lite-latest", "gemini-3.5-flash-lite"]
+    assert payload.summary == "Recovered valid citation with prose wrapper."
+    assert len(payload.limitations) == 12
+
+
+def test_multi_json_prose_excess_evidence_rejected_and_source_tiers_prompted() -> None:
+    """Ambiguous multi-JSON outputs and >12 evidence items are rejected; prompt exposes source tiers."""
+    one_obj = json.dumps(
+        {
+            "summary": "First candidate summary text.",
+            "assessment": "Mixed evidence",
+            "limitations": ["Snippets only."],
+            "evidence": [
+                {
+                    "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                    "classification": "supports",
+                    "extracted_text": SAMPLE_SOURCES[0].snippet,
+                    "explanation": "NOAA observatory record.",
+                }
+            ],
+        }
+    )
+    ambiguous = f"Draft:\n{one_obj}\nFinal:\n{one_obj}"
+    with pytest.raises(AIResponseValidationError, match="invalid JSON"):
+        validate_ai_response_and_citations(ambiguous, SAMPLE_SOURCES)
+
+    over_limit = json.dumps(
+        {
+            "summary": "Attempted response with more than 12 evidence rows.",
+            "assessment": "Strongly supported by retrieved evidence",
+            "limitations": ["Snippets only."],
+            "evidence": [
+                {
+                    "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                    "classification": "supports",
+                    "extracted_text": SAMPLE_SOURCES[0].snippet,
+                    "explanation": f"Entry {idx}",
+                }
+                for idx in range(13)
+            ],
+        }
+    )
+    with pytest.raises(AIResponseValidationError, match="schema validation"):
+        validate_ai_response_and_citations(over_limit, SAMPLE_SOURCES)
+
+    prompt = _build_user_prompt("CO2 is measured at Mauna Loa.", SAMPLE_SOURCES)
+    assert 'source_tier="recognised_institution"' in prompt
+    assert "Source Tier: recognised_institution" in prompt
+    assert "Document Type: institutional_research" in prompt
+    assert "Jurisdiction: us" in prompt
+
+    fabricated_quote_json = json.dumps(
+        {
+            "summary": "Claiming a quote not present in the retrieved snippet.",
+            "assessment": "Strongly supported by retrieved evidence",
+            "limitations": ["Snippets only."],
+            "evidence": [
+                {
+                    "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                    "classification": "supports",
+                    "extracted_text": "Satellite microwave telemetry proved volcanic sulfur drove Arctic cooling throughout the seventeenth century.",
+                    "explanation": "Should fail passage grounding.",
+                }
+            ],
+        }
+    )
+    with pytest.raises(AICitationValidationError, match="not grounded"):
+        validate_ai_response_and_citations(fabricated_quote_json, SAMPLE_SOURCES)
+
+    ellipsis_quote_json = json.dumps(
+        {
+            "summary": "Verified ellipsis excerpt from Mauna Loa snippet.",
+            "assessment": "Strongly supported by retrieved evidence",
+            "limitations": ["Snippets only."],
+            "evidence": [
+                {
+                    "source_url": "https://gml.noaa.gov/ccgg/trends/",
+                    "classification": "supports",
+                    "extracted_text": "Continuous atmospheric carbon dioxide ... at Mauna Loa Observatory since 1958.",
+                    "explanation": "Matches retrieved NOAA snippet.",
+                }
+            ],
+        }
+    )
+    payload, _ = validate_ai_response_and_citations(ellipsis_quote_json, SAMPLE_SOURCES)
+    assert payload.evidence[0].classification.value == "supports"

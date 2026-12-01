@@ -43,9 +43,9 @@ class AIEvidenceItem(BaseModel):
 class AIAnalysisPayload(BaseModel):
     """Validated JSON structure expected from the LLM provider."""
 
-    summary: str = Field(..., min_length=10, max_length=3000)
+    summary: str = Field(..., min_length=10, max_length=4000)
     assessment: OverallAssessment
-    limitations: list[str] = Field(..., min_length=1, max_length=10)
+    limitations: list[str] = Field(..., min_length=1, max_length=12)
     evidence: list[AIEvidenceItem] = Field(..., min_length=1, max_length=12)
 
     @field_validator("summary")

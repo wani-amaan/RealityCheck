@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     enable_search_fallback: bool = True
     enable_wikipedia_fallback: bool = True
     enable_ai_fallback: bool = True
+    enable_academic_apis: bool = True
+    enable_jurisdiction_boost: bool = True
     frontend_url: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
