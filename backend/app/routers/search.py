@@ -30,6 +30,10 @@ def preview_search(
         provider, results = search_claim(
             payload.query,
             max_results=payload.max_results,
+            jurisdiction_focus=payload.jurisdiction_focus,
+            source_mode=payload.source_mode,
+            search_depth=payload.search_depth,
+            days=payload.days,
         )
     except SearchConfigurationError as exc:
         raise HTTPException(

@@ -27,6 +27,7 @@ from app.services.ai_service import (
 )
 from app.services.investigation_service import NoSearchResultsError, run_investigation
 from app.services.search_service import SearchConfigurationError, SearchProviderError
+from app.services.source_registry import classify_source_context
 
 router = APIRouter(prefix="/api", tags=["Investigations"])
 
@@ -46,6 +47,25 @@ def _to_summary(inv: Investigation, evidence_count: int) -> InvestigationSummary
 
 
 def _to_detail(inv: Investigation) -> InvestigationDetailResponse:
+    evidence_out: list[EvidenceResponse] = []
+    for item in inv.evidence_items:
+        base = EvidenceResponse.model_validate(item)
+        classified = classify_source_context(
+            item.publisher or "",
+            url=item.url,
+            title=item.title,
+            snippet=item.extracted_text,
+        )
+        evidence_out.append(
+            base.model_copy(
+                update={
+                    "source_tier": classified.tier_label,
+                    "document_type": classified.document_type,
+                    "jurisdiction": classified.jurisdiction,
+                }
+            )
+        )
+
     return InvestigationDetailResponse(
         id=inv.id,
         user_id=inv.user_id,
@@ -56,9 +76,7 @@ def _to_detail(inv: Investigation) -> InvestigationDetailResponse:
         limitations=inv.limitations or [],
         status=inv.status,
         created_at=inv.created_at,
-        evidence_items=[
-            EvidenceResponse.model_validate(item) for item in inv.evidence_items
-        ],
+        evidence_items=evidence_out,
     )
 
 
@@ -167,6 +185,10 @@ def create_investigation(
             current_user=current_user,
             claim=payload.claim,
             category=payload.category,
+            jurisdiction_focus=payload.jurisdiction_focus,
+            source_mode=payload.source_mode,
+            search_depth=payload.search_depth,
+            days=payload.days,
         )
     except (SearchConfigurationError, AIConfigurationError) as exc:
         raise HTTPException(

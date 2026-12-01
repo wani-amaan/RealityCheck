@@ -1,13 +1,32 @@
 """Pydantic schemas for external web search retrieval."""
 
+from typing import Literal
 from pydantic import BaseModel, Field, field_validator
+
+JurisdictionFocus = Literal[
+    "auto",
+    "india",
+    "india_states",
+    "jk",
+    "us",
+    "uk",
+    "france",
+    "china",
+    "un_intl",
+]
+SourceMode = Literal["multi_source", "primary_only", "academic_stats"]
+SearchDepth = Literal["standard", "comprehensive"]
 
 
 class SearchQueryRequest(BaseModel):
     """Request payload for querying the external search service."""
 
     query: str = Field(..., min_length=3, max_length=5000)
-    max_results: int = Field(default=7, ge=5, le=8)
+    max_results: int = Field(default=7, ge=5, le=12)
+    jurisdiction_focus: JurisdictionFocus = "auto"
+    source_mode: SourceMode = "multi_source"
+    search_depth: SearchDepth = "standard"
+    days: int | None = Field(default=None, ge=1, le=3650)
 
     @field_validator("query")
     @classmethod

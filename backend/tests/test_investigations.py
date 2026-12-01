@@ -161,8 +161,26 @@ def test_detail_evidence_fields_invalid_id_and_cascade_delete(
     assert ev["url"] == "https://example.org/energy-2024"
     assert ev["published_at"] == "2024-05-01"
     assert ev["classification"] == "supports"
+    assert ev["source_tier"] == "general_web"
+    assert ev["document_type"] == "web_article"
+    assert ev["jurisdiction"] == "international"
     assert "solar electricity generation" in ev["extracted_text"]
     assert "Directly reports" in ev["explanation"]
+
+    scoped_res = client.post(
+        "/api/investigations",
+        headers=headers,
+        json={
+            "claim": "Global solar electricity generation grew in 2024 compared to 2023.",
+            "jurisdiction_focus": "india",
+            "source_mode": "primary_only",
+            "search_depth": "comprehensive",
+            "days": 365,
+        },
+    )
+    assert scoped_res.status_code == 201
+    scoped_del = client.delete(f"/api/investigations/{scoped_res.json()['id']}", headers=headers)
+    assert scoped_del.status_code == 204
 
     bad_id_res = client.get("/api/investigations/not-an-id", headers=headers)
     assert bad_id_res.status_code == 422

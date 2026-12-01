@@ -3,6 +3,8 @@
 from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.search import JurisdictionFocus, SearchDepth, SourceMode
+
 ALLOWED_CATEGORIES = [
     "Science & Health",
     "Politics & Policy",
@@ -27,6 +29,10 @@ class InvestigationCreateRequest(BaseModel):
 
     claim: str = Field(..., min_length=10, max_length=5000)
     category: str | None = Field(default=None, max_length=80)
+    jurisdiction_focus: JurisdictionFocus = "auto"
+    source_mode: SourceMode = "multi_source"
+    search_depth: SearchDepth = "standard"
+    days: int | None = Field(default=None, ge=1, le=3650)
 
     @field_validator("claim")
     @classmethod
@@ -59,6 +65,9 @@ class EvidenceResponse(BaseModel):
     extracted_text: str
     classification: str
     explanation: str
+    source_tier: str | None = None
+    document_type: str | None = None
+    jurisdiction: str | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

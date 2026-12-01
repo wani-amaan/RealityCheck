@@ -129,8 +129,28 @@ TRACKING_QUERY_PARAMS = {
 
 TWO_LETTER_UPPER_STOPWORDS = frozenset(
     {
-        "an", "as", "at", "be", "by", "do", "go", "he", "if", "in", "is",
-        "it", "me", "my", "no", "of", "on", "or", "so", "to", "up", "we",
+        "an",
+        "as",
+        "at",
+        "be",
+        "by",
+        "do",
+        "go",
+        "he",
+        "if",
+        "in",
+        "is",
+        "it",
+        "me",
+        "my",
+        "no",
+        "of",
+        "on",
+        "or",
+        "so",
+        "to",
+        "up",
+        "we",
     }
 )
 
@@ -249,7 +269,11 @@ def extract_keywords(
         lower = token.lower()
         if lower in WIKI_STOPWORDS or lower in extra_stopwords:
             continue
-        if len(token) < 3 and not token.isdigit() and not (len(token) == 2 and token.isupper() and lower not in TWO_LETTER_UPPER_STOPWORDS):
+        if (
+            len(token) < 3
+            and not token.isdigit()
+            and not (len(token) == 2 and token.isupper() and lower not in TWO_LETTER_UPPER_STOPWORDS)
+        ):
             continue
         if lower in seen_lower:
             continue
@@ -385,6 +409,7 @@ def _normalize_title_key(title: str) -> str:
     stripped = title.strip()
     if stripped.lower().startswith(("http://", "https://")):
         return ""
+    # Strip trailing publication/site suffixes like " | Springer Nature Link"
     for sep in (" | ", " \u2014 ", " - "):
         if sep in stripped:
             head = stripped.split(sep, 1)[0].strip()
@@ -451,6 +476,7 @@ def normalize_and_deduplicate(
         title = " ".join(str(item.get("title") or "").strip().split())
         snippet = _clean_snippet(item.get("snippet"))
 
+        # Ignore empty or trivial snippets and missing titles
         if not title or len(snippet) < MIN_SNIPPET_LENGTH:
             continue
 
@@ -482,7 +508,7 @@ def normalize_and_deduplicate(
             document_type=explicit_doc_type,
         )
         score = (
-            score_source_relevance(classification, research_context)
+            score_source_relevance(classification, research_context, publisher=publisher)
             if research_context is not None
             else classification.tier_rank * 10
         )
@@ -505,6 +531,7 @@ def normalize_and_deduplicate(
         )
 
     if prefer_authoritative and unique_entries:
+        # Stable descending sort by authority + jurisdiction/subject fit, preserving original rank on ties
         unique_entries.sort(key=lambda entry: (entry[0], entry[1]), reverse=True)
 
     unique_items = [entry[2] for entry in unique_entries]
@@ -698,6 +725,8 @@ def _fetch_single_primary_query(
     fetch_count: int,
     timeout: httpx.Timeout,
     include_domains: list[str] | None = None,
+    tavily_search_depth: str = "advanced",
+    days: int | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> list[dict[str, Any]]:
     try:
@@ -706,13 +735,15 @@ def _fetch_single_primary_query(
                 body: dict[str, Any] = {
                     "api_key": api_key,
                     "query": provider_query,
-                    "search_depth": "advanced",
+                    "search_depth": tavily_search_depth,
                     "max_results": fetch_count,
                     "include_answer": False,
                     "include_raw_content": False,
                 }
                 if include_domains:
                     body["include_domains"] = include_domains[:12]
+                if days is not None:
+                    body["days"] = days
                 response = client.post(
                     TAVILY_SEARCH_URL,
                     json=body,
@@ -782,6 +813,9 @@ def _search_primary_provider(
     active_settings: Settings,
     research_context: ResearchContext,
     run_specialist_apis: bool,
+    source_mode: str = "multi_source",
+    search_depth: str = "standard",
+    days: int | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[str, list[SearchResultItem]]:
     api_key = _is_valid_key(active_settings.search_api_key, SEARCH_PLACEHOLDER_KEYS)
@@ -793,19 +827,22 @@ def _search_primary_provider(
     provider = _resolve_provider(active_settings)
     timeout = httpx.Timeout(active_settings.search_timeout_seconds)
 
+    primary_only = source_mode == "primary_only"
     run_jurisdiction_call = (
         run_specialist_apis
         and active_settings.enable_jurisdiction_boost
         and provider == "tavily"
         and bool(research_context.preferred_domains)
+        and not primary_only
     )
     run_academic_call = (
         run_specialist_apis
         and active_settings.enable_academic_apis
-        and research_context.use_academic_apis
+        and not primary_only
+        and (research_context.use_academic_apis or search_depth == "comprehensive")
     )
 
-    if len(provider_queries) == 1 and not run_jurisdiction_call and not run_academic_call:
+    if len(provider_queries) == 1 and not run_jurisdiction_call and not run_academic_call and not primary_only and days is None:
         raw_items = _fetch_single_primary_query(
             provider_queries[0],
             api_key=api_key,
@@ -832,7 +869,12 @@ def _search_primary_provider(
     errors: list[SearchProviderError] = []
 
     academic_timeout = httpx.Timeout(min(active_settings.search_timeout_seconds, 5.5), connect=3.5)
-    tasks: list[tuple[str, list[str] | None]] = [(q, None) for q in provider_queries]
+    base_domains = (
+        research_context.preferred_domains
+        if primary_only and provider == "tavily" and research_context.preferred_domains
+        else None
+    )
+    tasks: list[tuple[str, list[str] | None]] = [(q, base_domains) for q in provider_queries]
     if run_jurisdiction_call:
         tasks.append((academic_query, research_context.preferred_domains))
 
@@ -845,9 +887,10 @@ def _search_primary_provider(
                     q,
                     api_key=api_key,
                     provider=provider,
-                    fetch_count=5 if domains else per_query_count,
+                    fetch_count=5 if (domains and not primary_only) else per_query_count,
                     timeout=timeout,
                     include_domains=domains,
+                    days=days,
                     transport=None,
                 )
                 for q, domains in tasks
@@ -857,7 +900,7 @@ def _search_primary_provider(
                     retrieve_academic_sources,
                     academic_query,
                     include_biomedical=research_context.use_biomedical_api,
-                    max_results=4,
+                    max_results=5 if search_depth == "comprehensive" else 4,
                     timeout=academic_timeout,
                     transport=None,
                 )
@@ -886,9 +929,10 @@ def _search_primary_provider(
                         q,
                         api_key=api_key,
                         provider=provider,
-                        fetch_count=5 if domains else per_query_count,
+                        fetch_count=5 if (domains and not primary_only) else per_query_count,
                         timeout=timeout,
                         include_domains=domains,
+                        days=days,
                         transport=transport,
                     )
                 )
@@ -899,7 +943,7 @@ def _search_primary_provider(
                 acad_items = retrieve_academic_sources(
                     academic_query,
                     include_biomedical=research_context.use_biomedical_api,
-                    max_results=4,
+                    max_results=5 if search_depth == "comprehensive" else 4,
                     timeout=academic_timeout,
                     transport=transport,
                 )
@@ -919,6 +963,14 @@ def _search_primary_provider(
         prefer_authoritative=True,
         research_context=research_context,
     )
+    if primary_only:
+        authoritative_only = [
+            item
+            for item in results
+            if item.source_tier in {"primary_official", "recognised_institution", "peer_reviewed_academic"}
+        ]
+        if authoritative_only:
+            results = authoritative_only
     return provider, results
 
 
@@ -1070,6 +1122,10 @@ def search_claim(
     query: str,
     *,
     max_results: int = DEFAULT_MAX_RESULTS,
+    jurisdiction_focus: str = "auto",
+    source_mode: str = "multi_source",
+    search_depth: str = "standard",
+    days: int | None = None,
     settings: Settings | None = None,
     transport: httpx.BaseTransport | None = None,
     allow_fallback: bool | None = None,
@@ -1088,12 +1144,17 @@ def search_claim(
     if len(cleaned_query) < 3:
         raise ValueError("Search query must be at least 3 characters long.")
 
-    research_context = detect_research_context(cleaned_query)
+    research_context = detect_research_context(
+        cleaned_query,
+        jurisdiction_focus=jurisdiction_focus,
+        source_mode=source_mode,
+    )
     provider_query = _build_provider_search_query(cleaned_query)
     academic_query = _build_provider_search_query(cleaned_query, force_distill=True)
     provider_queries = _build_multi_claim_queries(cleaned_query)
-    clamped_limit = max(5, min(12, max_results))
-    fetch_count = min(18, clamped_limit + 6)
+    target_limit = max(max_results, 10) if search_depth == "comprehensive" else max_results
+    clamped_limit = max(5, min(12, target_limit))
+    fetch_count = min(20, clamped_limit + (8 if search_depth == "comprehensive" else 6))
     effective_fallback = (
         active_settings.enable_search_fallback
         if allow_fallback is None
@@ -1108,6 +1169,7 @@ def search_claim(
     errors: list[str] = []
     primary_key = _is_valid_key(active_settings.search_api_key, SEARCH_PLACEHOLDER_KEYS)
 
+    # Tier 1: Primary search provider (Tavily or Brave) + parallel jurisdiction & academic enrichment
     if primary_key:
         try:
             provider, results = _search_primary_provider(
@@ -1118,6 +1180,9 @@ def search_claim(
                 active_settings=active_settings,
                 research_context=research_context,
                 run_specialist_apis=run_specialist_apis,
+                source_mode=source_mode,
+                search_depth=search_depth,
+                days=days,
                 transport=transport,
             )
             if results or not effective_fallback:
@@ -1134,6 +1199,7 @@ def search_claim(
             )
         errors.append("SEARCH_API_KEY is not configured.")
 
+    # Tier 2: Gemini Search Grounding fallback
     gemini_key = _resolve_gemini_search_key(
         active_settings, allow_env=(settings is None)
     )
@@ -1149,6 +1215,7 @@ def search_claim(
         except SearchProviderError as exc:
             errors.append(str(exc))
 
+    # Tier 3: Free public Wikipedia fallback (no tokens or API keys required)
     if effective_fallback and active_settings.enable_wikipedia_fallback:
         try:
             wiki_provider, wiki_results = search_wikipedia_sources(
@@ -1171,3 +1238,4 @@ def search_claim(
     raise SearchProviderError(
         "Unable to retrieve web sources across search fallbacks. " + " ".join(errors)
     )
+

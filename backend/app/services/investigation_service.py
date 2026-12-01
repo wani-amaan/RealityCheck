@@ -33,6 +33,10 @@ def run_investigation(
     current_user: User,
     claim: str,
     category: str | None = None,
+    jurisdiction_focus: str = "auto",
+    source_mode: str = "multi_source",
+    search_depth: str = "standard",
+    days: int | None = None,
 ) -> Investigation:
     """
     Execute the complete synchronous investigation pipeline:
@@ -41,7 +45,7 @@ def run_investigation(
     3. Analyze retrieved snippets with the AI service (falling back to source-grounded
        extractive synthesis if AI tokens/quota are exhausted or unavailable)
     4. Validate structured AI response and every cited source URL
-    5. Persist Investigation and Evidence rows in SQLite
+    5. Persist Investigation and Evidence rows in database
     """
     cleaned_claim = " ".join(claim.strip().split())
     if len(cleaned_claim) < 10:
@@ -50,16 +54,21 @@ def run_investigation(
     active_settings = get_settings()
 
     # Step 1: Search and deduplicate external sources
+    target_results = 12 if search_depth == "comprehensive" else MAX_SOURCES_FOR_ANALYSIS
     search_provider, search_results = search_claim(
         cleaned_claim,
-        max_results=MAX_SOURCES_FOR_ANALYSIS,
+        max_results=target_results,
+        jurisdiction_focus=jurisdiction_focus,
+        source_mode=source_mode,
+        search_depth=search_depth,
+        days=days,
     )
     if not search_results:
         raise NoSearchResultsError(
             "No usable external sources were retrieved for this claim. Try rephrasing with specific factual terms."
         )
 
-    bounded_sources: list[SearchResultItem] = list(search_results[:MAX_SOURCES_FOR_ANALYSIS])
+    bounded_sources: list[SearchResultItem] = list(search_results[:target_results])
 
     # Step 2: AI evidence analysis + Pydantic schema & citation validation
     try:

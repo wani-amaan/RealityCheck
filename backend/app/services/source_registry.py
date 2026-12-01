@@ -91,6 +91,92 @@ PRIMARY_OFFICIAL_INDIA_DOMAINS = frozenset(
         "trai.gov.in",
         "cci.gov.in",
         "fssai.gov.in",
+        # Statutory, tax, social security, environment, weather, tribunals & commissions
+        "uidai.gov.in",
+        "epfindia.gov.in",
+        "esic.gov.in",
+        "gstcouncil.gov.in",
+        "cbic.gov.in",
+        "incometax.gov.in",
+        "incometaxindia.gov.in",
+        "ncrb.gov.in",
+        "nha.gov.in",
+        "cpcb.nic.in",
+        "imd.gov.in",
+        "ndma.gov.in",
+        "cvc.gov.in",
+        "lokpal.gov.in",
+        "ncsc.nic.in",
+        "ncst.nic.in",
+        "ncbc.nic.in",
+        "nclt.gov.in",
+        "nclat.nic.in",
+        "greentribunal.gov.in",
+        "cat.gov.in",
+        "tdsat.gov.in",
+        "jkpsc.nic.in",
+        "jkssb.nic.in",
+        "jklegislativeassembly.nic.in",
+        "jklaw.nic.in",
+        "jkp.gov.in",
+        "jkpolice.gov.in",
+        "ladakh.nic.in",
+        "leh.nic.in",
+        "kargil.nic.in",
+        # 28 Indian States & 8 Union Territories (portals, legislatures, High Courts, CEOs)
+        "neva.gov.in",
+        "maharashtra.gov.in",
+        "up.gov.in",
+        "tn.gov.in",
+        "karnataka.gov.in",
+        "kerala.gov.in",
+        "gujarat.gov.in",
+        "wb.gov.in",
+        "rajasthan.gov.in",
+        "bihar.gov.in",
+        "punjab.gov.in",
+        "haryana.gov.in",
+        "telangana.gov.in",
+        "ap.gov.in",
+        "odisha.gov.in",
+        "assam.gov.in",
+        "mp.gov.in",
+        "jharkhand.gov.in",
+        "cgstate.gov.in",
+        "uk.gov.in",
+        "himachal.nic.in",
+        "goa.gov.in",
+        "sikkim.gov.in",
+        "tripura.gov.in",
+        "meghalaya.gov.in",
+        "manipur.gov.in",
+        "nagaland.gov.in",
+        "arunachalpradesh.gov.in",
+        "mizoram.gov.in",
+        "delhi.gov.in",
+        "py.gov.in",
+        "chandigarh.gov.in",
+        "andaman.gov.in",
+        "lakshadweep.gov.in",
+        "dnh.gov.in",
+        "daman.nic.in",
+        "ceodelhi.gov.in",
+        "ceomaharashtra.gov.in",
+        "ceouttarpradesh.nic.in",
+        "elections.tn.gov.in",
+        "hckerala.gov.in",
+        "hcraj.nic.in",
+        "mphc.gov.in",
+        "tshc.gov.in",
+        "aphc.gov.in",
+        "patnahighcourt.gov.in",
+        "highcourtchd.gov.in",
+        "gujarathighcourt.nic.in",
+        "orissahighcourt.nic.in",
+        "gauhatihighcourt.gov.in",
+        "jharkhandhighcourt.nic.in",
+        "highcourt.cg.gov.in",
+        "hphighcourt.nic.in",
         # Official statistics & open data
         "censusindia.gov.in",
         "indiabudget.gov.in",
@@ -210,17 +296,55 @@ PRIMARY_OFFICIAL_INTL_DOMAINS = (
             "ec.europa.eu",
             "eurostat.ec.europa.eu",
             "ecb.europa.eu",
+            "un.org",
+            "docs.un.org",
+            "digitallibrary.un.org",
+            "treaties.un.org",
+            "legal.un.org",
+            "unoda.org",
+            "ohchr.org",
+            "unhcr.org",
             "icj-cij.org",
+            "icc-cpi.int",
+            "interpol.int",
+            "fatf-gafi.org",
             "echr.coe.int",
-            "abs.gov.au",
-            "legislation.gov.au",
+            "coe.int",
+            "canada.ca",
+            "parl.ca",
+            "scc-csc.ca",
             "statcan.gc.ca",
             "laws-lois.justice.gc.ca",
+            "bankofcanada.ca",
+            "australia.gov.au",
+            "aph.gov.au",
+            "hcourt.gov.au",
+            "abs.gov.au",
+            "legislation.gov.au",
+            "rba.gov.au",
+            "bundesregierung.de",
+            "bundestag.de",
+            "bundesrat.de",
+            "gesetze-im-internet.de",
+            "auswaertiges-amt.de",
             "destatis.de",
             "bundesverfassungsgericht.de",
+            "bundesbank.de",
+            "japan.go.jp",
+            "kantei.go.jp",
+            "e-gov.go.jp",
+            "mofa.go.jp",
+            "courts.go.jp",
+            "stat.go.jp",
+            "boj.or.jp",
+            "kremlin.ru",
+            "government.ru",
+            "duma.gov.ru",
+            "mid.ru",
+            "cbr.ru",
+            "ksrf.ru",
             "bfs.admin.ch",
             "cbs.nl",
-            "stat.go.jp",
             "kostat.go.kr",
             "singstat.gov.sg",
             "stats.govt.nz",
@@ -386,7 +510,6 @@ RECOGNISED_INSTITUTION_DOMAINS = frozenset(
         "isas.nus.edu.sg",
         "utoronto.ca",
         "anu.edu.au",
-        "un.org",
         "who.int",
         "unesco.org",
         "unicef.org",
@@ -607,6 +730,64 @@ CHINA_BOOST_DOMAINS = [
     "edu.cn",
 ]
 
+JK_BOOST_DOMAINS = [
+    "ceojk.nic.in",
+    "jk.gov.in",
+    "jkgad.nic.in",
+    "jkhighcourt.nic.in",
+    "jkpsc.nic.in",
+    "eci.gov.in",
+    "sci.gov.in",
+    "indiacode.nic.in",
+    "egazette.gov.in",
+    "mha.gov.in",
+]
+
+INDIA_STATE_UT_BOOST_DOMAINS = [
+    "gov.in",
+    "nic.in",
+    "ecourts.gov.in",
+    "indiacode.nic.in",
+    "eci.gov.in",
+    "neva.gov.in",
+    "sci.gov.in",
+    "egazette.gov.in",
+    "ceodelhi.gov.in",
+    "maharashtra.gov.in",
+    "up.gov.in",
+    "tn.gov.in",
+]
+
+UN_INTL_BOOST_DOMAINS = [
+    "un.org",
+    "digitallibrary.un.org",
+    "treaties.un.org",
+    "icj-cij.org",
+    "ohchr.org",
+    "unhcr.org",
+    "who.int",
+    "worldbank.org",
+    "imf.org",
+    "wto.org",
+    "iaea.org",
+    "oecd.org",
+]
+
+ACADEMIC_STATS_BOOST_DOMAINS = [
+    "nature.com",
+    "science.org",
+    "thelancet.com",
+    "nejm.org",
+    "bmj.com",
+    "nih.gov",
+    "who.int",
+    "worldbank.org",
+    "imf.org",
+    "oecd.org",
+    "mospi.gov.in",
+    "ourworldindata.org",
+]
+
 
 @dataclass(frozen=True)
 class SourceClassification:
@@ -639,6 +820,17 @@ _INDIA_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+_INDIA_STATE_PATTERN = re.compile(
+    r"\b(?:andhra pradesh|arunachal pradesh|assam|bihar|chhattisgarh|goa|gujarat|"
+    r"haryana|himachal pradesh|jharkhand|karnataka|kerala|madhya pradesh|maharashtra|"
+    r"manipur|meghalaya|mizoram|nagaland|odisha|orissa|punjab|rajasthan|sikkim|"
+    r"tamil nadu|telangana|tripura|uttar pradesh|uttarakhand|west bengal|delhi|"
+    r"puducherry|pondicherry|chandigarh|andaman|nicobar|lakshadweep|dadra|nagar haveli|"
+    r"daman|diu|vidhan sabha|vidhan parishad|legislative assembly|chief electoral officer|"
+    r"state election commission|high court|neva)\b",
+    re.IGNORECASE,
+)
+
 _US_PATTERN = re.compile(
     r"\b(?:u\.?s\.?|united states|american|washington,? d\.?c\.?|congress|senate|"
     r"house of representatives|federal register|white house|u\.?s\.? supreme court|"
@@ -664,6 +856,19 @@ _CHINA_PATTERN = re.compile(
     r"\b(?:china|chinese|beijing|shanghai|hong kong|prc|people's republic of china|"
     r"national people's congress|state council|pboc|people's bank of china|yuan|renminbi|"
     r"belt and road|shenzhen|cnsa|chinese academy of sciences|tsinghua)\b",
+    re.IGNORECASE,
+)
+
+_JK_PATTERN = re.compile(
+    r"\b(?:jammu|kashmir|j&k|ladakh|srinagar|ceojk|jkpsc|jkssb|sro|article 370|"
+    r"article 35a|reorganisation act)\b",
+    re.IGNORECASE,
+)
+
+_UN_INTL_PATTERN = re.compile(
+    r"\b(?:united nations|u\.?n\.?|unsc|security council|general assembly|icj|"
+    r"international court of justice|icc|ohchr|unhcr|unoda|treaty|convention|"
+    r"world bank|imf|wto|who|unesco|ilo|iaea|interpol|oecd|fatf|european union)\b",
     re.IGNORECASE,
 )
 
@@ -824,21 +1029,48 @@ def classify_source_tier(
     return classified.tier_rank, classified.tier_label
 
 
-def detect_research_context(claim: str) -> ResearchContext:
+def detect_research_context(
+    claim: str,
+    *,
+    jurisdiction_focus: str = "auto",
+    source_mode: str = "multi_source",
+) -> ResearchContext:
     """Detect jurisdiction priorities and subject-matter retrieval needs for a claim."""
+    focus = (jurisdiction_focus or "auto").strip().lower()
+    mode = (source_mode or "multi_source").strip().lower()
+
     jurisdictions: list[str] = []
-    if _INDIA_PATTERN.search(claim):
+    if focus == "india":
         jurisdictions.append("india")
-    if _US_PATTERN.search(claim):
-        jurisdictions.append("us")
-    if _UK_PATTERN.search(claim):
-        jurisdictions.append("uk")
-    if _FRANCE_PATTERN.search(claim):
-        jurisdictions.append("france")
-    if _CHINA_PATTERN.search(claim):
-        jurisdictions.append("china")
-    if not jurisdictions:
+    elif focus == "india_states":
+        jurisdictions.extend(["india", "india_states"])
+    elif focus == "jk":
+        jurisdictions.extend(["india", "jk"])
+    elif focus in {"us", "uk", "france", "china"}:
+        jurisdictions.append(focus)
+    elif focus == "un_intl":
         jurisdictions.append("international")
+    else:
+        if _INDIA_PATTERN.search(claim):
+            jurisdictions.append("india")
+        if _INDIA_STATE_PATTERN.search(claim):
+            if "india" not in jurisdictions:
+                jurisdictions.append("india")
+            jurisdictions.append("india_states")
+        if _JK_PATTERN.search(claim):
+            if "india" not in jurisdictions:
+                jurisdictions.append("india")
+            jurisdictions.append("jk")
+        if _US_PATTERN.search(claim):
+            jurisdictions.append("us")
+        if _UK_PATTERN.search(claim):
+            jurisdictions.append("uk")
+        if _FRANCE_PATTERN.search(claim):
+            jurisdictions.append("france")
+        if _CHINA_PATTERN.search(claim):
+            jurisdictions.append("china")
+        if not jurisdictions:
+            jurisdictions.append("international")
 
     subjects: list[str] = []
     is_biomedical = bool(_BIOMEDICAL_PATTERN.search(claim))
@@ -857,6 +1089,10 @@ def detect_research_context(claim: str) -> ResearchContext:
         subjects.append("general")
 
     preferred_domains: list[str] = []
+    if "jk" in jurisdictions:
+        preferred_domains.extend(JK_BOOST_DOMAINS)
+    if "india_states" in jurisdictions:
+        preferred_domains.extend(INDIA_STATE_UT_BOOST_DOMAINS)
     if "india" in jurisdictions:
         preferred_domains.extend(INDIA_BOOST_DOMAINS)
     if "us" in jurisdictions:
@@ -867,6 +1103,27 @@ def detect_research_context(claim: str) -> ResearchContext:
         preferred_domains.extend(FRANCE_BOOST_DOMAINS)
     if "china" in jurisdictions:
         preferred_domains.extend(CHINA_BOOST_DOMAINS)
+    if focus == "un_intl" or _UN_INTL_PATTERN.search(claim):
+        preferred_domains.extend(UN_INTL_BOOST_DOMAINS)
+    if mode == "academic_stats":
+        preferred_domains.extend(ACADEMIC_STATS_BOOST_DOMAINS)
+    elif mode == "primary_only" and not preferred_domains:
+        preferred_domains.extend(
+            [
+                "gov.in",
+                "nic.in",
+                "gov",
+                "gov.uk",
+                "gouv.fr",
+                "gov.cn",
+                "un.org",
+                "icj-cij.org",
+                "who.int",
+                "worldbank.org",
+                "imf.org",
+                "europa.eu",
+            ]
+        )
 
     deduped_domains = list(dict.fromkeys(preferred_domains))
 
@@ -874,7 +1131,7 @@ def detect_research_context(claim: str) -> ResearchContext:
         jurisdictions=tuple(jurisdictions),
         subjects=tuple(subjects),
         preferred_domains=deduped_domains,
-        use_academic_apis=is_academic or "economic" in subjects,
+        use_academic_apis=(mode == "academic_stats") or is_academic or "economic" in subjects,
         use_biomedical_api=is_biomedical,
     )
 
@@ -882,6 +1139,7 @@ def detect_research_context(claim: str) -> ResearchContext:
 def score_source_relevance(
     classification: SourceClassification,
     context: ResearchContext,
+    publisher: str = "",
 ) -> int:
     """Compute a subject- and jurisdiction-calibrated ranking score for retrieved results."""
     score = classification.tier_rank * 10
@@ -892,6 +1150,14 @@ def score_source_relevance(
             score += 6
         elif classification.jurisdiction in {"uk", "france", "china"}:
             score += 5
+
+    pub = (publisher or "").lower().strip()
+    if pub.startswith("www."):
+        pub = pub[4:]
+    if "jk" in context.jurisdictions and any(
+        k in pub for k in ("ceojk", "jk.gov", "jkgad", "jkhome", "jkrev", "jkhighcourt", "jkpsc", "jkssb", "ladakh.")
+    ):
+        score += 4
 
     if "legal" in context.subjects and classification.document_type == "official_record_or_data":
         score += 5

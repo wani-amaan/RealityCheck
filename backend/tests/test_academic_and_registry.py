@@ -296,3 +296,104 @@ def test_france_china_uk_think_tanks_and_news_agencies_classification() -> None:
     assert "china" in cn_ctx.jurisdictions
     assert "stats.gov.cn" in cn_ctx.preferred_domains
 
+
+def test_india_states_jk_un_and_major_foreign_official_registry() -> None:
+    """Registry recognizes India's state/UT portals, J&K bodies, UN/ICJ/ICC/INTERPOL, and major foreign govs."""
+    for domain, expected_jurisdiction in [
+        ("uidai.gov.in", "india"),
+        ("maharashtra.gov.in", "india"),
+        ("hckerala.gov.in", "india"),
+        ("ceodelhi.gov.in", "india"),
+        ("neva.gov.in", "india"),
+        ("jkpsc.nic.in", "india"),
+        ("jklegislativeassembly.nic.in", "india"),
+        ("digitallibrary.un.org", "international"),
+        ("treaties.un.org", "international"),
+        ("icc-cpi.int", "international"),
+        ("interpol.int", "international"),
+        ("fatf-gafi.org", "international"),
+        ("bundesregierung.de", "international"),
+        ("japan.go.jp", "international"),
+        ("government.ru", "international"),
+        ("canada.ca", "international"),
+        ("australia.gov.au", "international"),
+    ]:
+        classified = classify_source_context(domain)
+        assert classified.tier_rank == 5, domain
+        assert classified.tier_label == "primary_official", domain
+        assert classified.jurisdiction == expected_jurisdiction, domain
+
+    jk_ctx = detect_research_context(
+        "Check Jammu and Kashmir Public Service Commission recruitment order",
+        jurisdiction_focus="jk",
+        source_mode="primary_only",
+    )
+    assert "jk" in jk_ctx.jurisdictions
+    assert "jkpsc.nic.in" in jk_ctx.preferred_domains
+    assert "ceojk.nic.in" in jk_ctx.preferred_domains
+
+    states_ctx = detect_research_context(
+        "Maharashtra state legislative assembly resolution",
+    )
+    assert "india_states" in states_ctx.jurisdictions
+    assert "maharashtra.gov.in" in states_ctx.preferred_domains
+    assert "neva.gov.in" in states_ctx.preferred_domains
+
+    un_ctx = detect_research_context(
+        "Security Council resolution status",
+        jurisdiction_focus="un_intl",
+    )
+    assert "un.org" in un_ctx.preferred_domains
+    assert "icj-cij.org" in un_ctx.preferred_domains
+
+
+def test_search_claim_respects_primary_only_comprehensive_and_days_filters() -> None:
+    """TEST MOCK: primary_only, comprehensive depth, and days window forward cleanly to Tavily."""
+    captured_bodies: list[dict] = []
+
+    def filtered_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.tavily.com":
+            body = json.loads(request.content.decode("utf-8"))
+            captured_bodies.append(body)
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "title": "General Opinion Commentary",
+                            "url": "https://someopinionblog.example.com/jk-policy",
+                            "content": "Informal blog commentary about Jammu and Kashmir rules.",
+                            "published_date": "2026-01-10",
+                        },
+                        {
+                            "title": "J&K General Administration Department Notification",
+                            "url": "https://jkgad.nic.in/notifications/2026-order",
+                            "content": "Official notification issued by Jammu and Kashmir General Administration Department.",
+                            "published_date": "2026-01-12",
+                        },
+                    ]
+                },
+            )
+        raise AssertionError(f"Unexpected host: {request.url.host}")
+
+    settings = Settings(_env_file=None, search_api_key="tvly-test-mock-key", search_provider="tavily")
+    provider, results = search_claim(
+        "Did J&K GAD issue a notification in 2026?",
+        jurisdiction_focus="jk",
+        source_mode="primary_only",
+        search_depth="comprehensive",
+        days=365,
+        settings=settings,
+        transport=httpx.MockTransport(filtered_handler),
+        allow_specialist_apis=True,
+    )
+    assert provider == "tavily"
+    assert len(captured_bodies) == 1
+    assert captured_bodies[0]["days"] == 365
+    assert "ceojk.nic.in" in captured_bodies[0]["include_domains"]
+    assert captured_bodies[0]["max_results"] >= 12
+    assert len(results) == 1
+    assert results[0].publisher == "jkgad.nic.in"
+    assert results[0].source_tier == "primary_official"
+
+
