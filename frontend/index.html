@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#F5F2EA" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#F5F2EA" />
     <title>RealityCheck — Don't Just Believe. Investigate.</title>
     <meta
       name="description"
@@ -16,6 +16,24 @@
       content="Don't Just Believe. Investigate. AI-assisted factual claim investigation platform."
     />
     <meta property="og:type" content="website" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('realitycheck_theme');
+          var prefersDark =
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches;
+          var isDark = saved ? saved === 'dark' : prefersDark;
+          var root = document.documentElement;
+          root.classList.toggle('dark', isDark);
+          root.style.colorScheme = isDark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', isDark ? '#0D1117' : '#F5F2EA');
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -23,7 +41,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F5F2EA] text-[#202522] antialiased selection:bg-[#245B49]/15 selection:text-[#202522]">
+  <body class="bg-[#F5F2EA] text-[#202522] dark:bg-[#0D1117] dark:text-[#E6EDF3] antialiased selection:bg-[#245B49]/15 selection:text-[#202522] dark:selection:bg-[#7AA2F7]/25 dark:selection:text-[#E6EDF3]">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

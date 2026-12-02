@@ -36,7 +36,7 @@ const EVIDENCE_SECTIONS = [
     title: 'Supporting evidence',
     emptyText: 'No retrieved sources directly supported this claim.',
     icon: CheckCircle2,
-    headerClasses: 'bg-[#DCE9DF]/65 border-[#C2D7C7] text-[#1D4A3B]',
+    headerClasses: 'bg-[#DCE9DF]/65 border-[#C2D7C7] text-[#1D4A3B] dark:bg-[var(--rc-support-bg)] dark:border-[var(--rc-support-border)] dark:text-[var(--rc-support-ink)]',
   },
   {
     key: 'contradicts',
@@ -44,7 +44,7 @@ const EVIDENCE_SECTIONS = [
     title: 'Contradicting evidence',
     emptyText: 'No retrieved sources directly contradicted this claim.',
     icon: XCircle,
-    headerClasses: 'bg-[#F1DEDA]/75 border-[#DFC0B9] text-[#6E2924]',
+    headerClasses: 'bg-[#F1DEDA]/75 border-[#DFC0B9] text-[#6E2924] dark:bg-[var(--rc-contradict-bg)] dark:border-[var(--rc-contradict-border)] dark:text-[var(--rc-contradict-ink)]',
   },
   {
     key: 'contextual',
@@ -52,7 +52,7 @@ const EVIDENCE_SECTIONS = [
     title: 'Contextual evidence',
     emptyText: 'No retrieved sources were categorized solely as background context.',
     icon: Info,
-    headerClasses: 'bg-[#F2E8CE]/75 border-[#E2D3AA] text-[#5C491F]',
+    headerClasses: 'bg-[#F2E8CE]/75 border-[#E2D3AA] text-[#5C491F] dark:bg-[var(--rc-context-bg)] dark:border-[var(--rc-context-border)] dark:text-[var(--rc-context-ink)]',
   },
   {
     key: 'insufficient',
@@ -60,7 +60,7 @@ const EVIDENCE_SECTIONS = [
     title: 'Insufficient evidence',
     emptyText: 'No retrieved sources were marked as insufficient or inconclusive.',
     icon: HelpCircle,
-    headerClasses: 'bg-[#EFECE3] border-[#DEDCD3] text-[#4D504A]',
+    headerClasses: 'bg-[#EFECE3] border-[#DEDCD3] text-[#4D504A] dark:bg-[var(--rc-neutral-bg)] dark:border-[var(--rc-neutral-border)] dark:text-[var(--rc-neutral-ink)]',
   },
 ];
 
@@ -215,7 +215,7 @@ export default function InvestigationDetailPage() {
         >
           <Link
             to="/history"
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#777970] hover:text-[#202522] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#777970] hover:text-[#202522] dark:text-[var(--rc-ink-secondary)] dark:hover:text-[var(--rc-ink)] transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Back to history</span>
@@ -226,16 +226,16 @@ export default function InvestigationDetailPage() {
               <button
                 type="button"
                 onClick={handleCopyBrief}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:hover:bg-[var(--rc-elevated-hover)] dark:text-[var(--rc-ink)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 {copiedBrief ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#245B49]" aria-hidden="true" />
-                    <span className="text-[#245B49]">Copied brief</span>
+                    <Check className="w-3.5 h-3.5 text-[#245B49] dark:text-[var(--rc-support-ink)]" aria-hidden="true" />
+                    <span className="text-[#245B49] dark:text-[var(--rc-support-ink)]">Copied brief</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-[#777970]" aria-hidden="true" />
+                    <Copy className="w-3.5 h-3.5 text-[#777970] dark:text-[var(--rc-ink-secondary)]" aria-hidden="true" />
                     <span>Copy brief</span>
                   </>
                 )}
@@ -244,24 +244,24 @@ export default function InvestigationDetailPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:hover:bg-[var(--rc-elevated-hover)] dark:text-[var(--rc-ink)] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Printer className="w-3.5 h-3.5 text-[#777970]" aria-hidden="true" />
+                <Printer className="w-3.5 h-3.5 text-[#777970] dark:text-[var(--rc-ink-secondary)]" aria-hidden="true" />
                 <span>Print dossier</span>
               </button>
 
               <Link
                 to="/investigate"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#202522] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:hover:bg-[var(--rc-elevated-hover)] dark:text-[var(--rc-ink)] transition-colors whitespace-nowrap"
               >
-                <PlusCircle className="w-3.5 h-3.5 text-[#245B49]" aria-hidden="true" />
+                <PlusCircle className="w-3.5 h-3.5 text-[#245B49] dark:text-[var(--rc-accent)]" aria-hidden="true" />
                 <span>Start another investigation</span>
               </Link>
 
               <button
                 type="button"
                 onClick={() => setConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:border-[#D8B4AD] hover:text-[#8F352E] text-[12px] font-medium text-[#777970] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:border-[#D8B4AD] hover:text-[#8F352E] text-[12px] font-medium text-[#777970] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:text-[var(--rc-ink-secondary)] dark:hover:border-[var(--rc-contradict-border)] dark:hover:text-[var(--rc-contradict-ink)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Delete investigation</span>
@@ -275,17 +275,17 @@ export default function InvestigationDetailPage() {
         ) : null}
 
         {loading ? (
-          <div className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] p-12 flex justify-center">
+          <div className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] dark:bg-[var(--rc-surface)] dark:border-[var(--rc-border)] dark:shadow-[var(--rc-shadow-card)] p-12 flex justify-center">
             <LoadingSpinner label="Loading investigation report..." />
           </div>
         ) : error ? (
           <ErrorMessage title="Report unavailable" message={error} />
         ) : investigation ? (
           <article className="space-y-10">
-            <header className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] p-6 sm:p-8 space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#DEDCD3]">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#777970] tabular-nums">
-                  <span className="text-[#245B49] font-medium">
+            <header className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] dark:bg-[var(--rc-surface)] dark:border-[var(--rc-border)] dark:shadow-[var(--rc-shadow-elevated)] p-6 sm:p-8 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#DEDCD3] dark:border-[var(--rc-border)]">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#777970] dark:text-[var(--rc-ink-secondary)] tabular-nums">
+                  <span className="text-[#245B49] dark:text-[var(--rc-accent)] font-medium">
                     INVESTIGATION #{investigation.id}
                   </span>
                   <span aria-hidden="true">·</span>
@@ -301,41 +301,41 @@ export default function InvestigationDetailPage() {
               </div>
 
               <div className="space-y-2">
-                <p className="font-mono text-[11px] text-[#777970]">
+                <p className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                   Claim examined
                 </p>
-                <h1 className="font-serif text-[28px] sm:text-[38px] font-normal tracking-[-0.02em] text-[#202522] leading-[1.15] text-balance">
+                <h1 className="font-serif text-[28px] sm:text-[38px] font-normal tracking-[-0.02em] text-[#202522] dark:text-[var(--rc-ink)] leading-[1.15] text-balance">
                   &ldquo;{investigation.original_claim}&rdquo;
                 </h1>
               </div>
 
-              <div className="rounded-md border border-[#DEDCD3] bg-[#F5F2EA]/75 p-5 space-y-4">
+              <div className="rounded-md border border-[#DEDCD3] bg-[#F5F2EA]/75 dark:border-[var(--rc-border)] dark:bg-[var(--rc-recessed)] p-5 space-y-4">
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 text-[11px] font-mono text-[#777970]">
-                    <Scale className="w-3.5 h-3.5 text-[#245B49]" aria-hidden="true" />
+                  <div className="flex items-center gap-2 text-[11px] font-mono text-[#777970] dark:text-[var(--rc-ink-secondary)]">
+                    <Scale className="w-3.5 h-3.5 text-[#245B49] dark:text-[var(--rc-accent)]" aria-hidden="true" />
                     <span>Overall assessment of retrieved evidence</span>
                   </div>
-                  <p className="font-serif text-xl font-medium text-[#202522]">
+                  <p className="font-serif text-xl font-medium text-[#202522] dark:text-[var(--rc-ink)]">
                     {investigation.assessment}
                   </p>
-                  <p className="text-[13px] text-[#777970] leading-relaxed max-w-2xl">
+                  <p className="text-[13px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed max-w-2xl">
                     This classification reflects only the web snippets retrieved for this
                     investigation—not absolute truth or unretrieved primary studies.
                   </p>
                 </div>
 
                 {totalSources > 0 ? (
-                  <div className="pt-3.5 border-t border-[#DEDCD3]/80 space-y-2.5">
+                  <div className="pt-3.5 border-t border-[#DEDCD3]/80 dark:border-[var(--rc-border)] space-y-2.5">
                     <div
-                      className="h-1.5 w-full rounded-sm overflow-hidden bg-[#EFECE3] flex"
+                      className="h-1.5 w-full rounded-sm overflow-hidden bg-[#EFECE3] dark:bg-[var(--rc-elevated)] flex"
                       role="img"
                       aria-label={`Retrieved evidence distribution across ${totalSources} sources`}
                     >
                       {[
-                        { key: 'supports', color: 'bg-[#245B49]' },
-                        { key: 'contradicts', color: 'bg-[#8F352E]' },
-                        { key: 'contextual', color: 'bg-[#A6842D]' },
-                        { key: 'insufficient', color: 'bg-[#9E9C93]' },
+                        { key: 'supports', color: 'bg-[#245B49] dark:bg-[var(--rc-support-bar)]' },
+                        { key: 'contradicts', color: 'bg-[#8F352E] dark:bg-[var(--rc-contradict-bar)]' },
+                        { key: 'contextual', color: 'bg-[#A6842D] dark:bg-[var(--rc-context-bar)]' },
+                        { key: 'insufficient', color: 'bg-[#9E9C93] dark:bg-[var(--rc-neutral-bar)]' },
                       ].map((seg) => {
                         const count = groupedEvidence[seg.key].length;
                         if (!count) return null;
@@ -352,11 +352,11 @@ export default function InvestigationDetailPage() {
                       })}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-mono tabular-nums text-[#777970]">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] font-mono tabular-nums text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                       <button
                         type="button"
                         onClick={() => setActiveFilter('supports')}
-                        className="hover:text-[#1D4A3B] transition-colors cursor-pointer"
+                        className="hover:text-[#1D4A3B] dark:hover:text-[var(--rc-support-ink)] transition-colors cursor-pointer"
                       >
                         Supporting {groupedEvidence.supports.length}
                       </button>
@@ -364,7 +364,7 @@ export default function InvestigationDetailPage() {
                       <button
                         type="button"
                         onClick={() => setActiveFilter('contradicts')}
-                        className="hover:text-[#6E2924] transition-colors cursor-pointer"
+                        className="hover:text-[#6E2924] dark:hover:text-[var(--rc-contradict-ink)] transition-colors cursor-pointer"
                       >
                         Contradicting {groupedEvidence.contradicts.length}
                       </button>
@@ -372,7 +372,7 @@ export default function InvestigationDetailPage() {
                       <button
                         type="button"
                         onClick={() => setActiveFilter('contextual')}
-                        className="hover:text-[#5C491F] transition-colors cursor-pointer"
+                        className="hover:text-[#5C491F] dark:hover:text-[var(--rc-context-ink)] transition-colors cursor-pointer"
                       >
                         Contextual {groupedEvidence.contextual.length}
                       </button>
@@ -382,7 +382,7 @@ export default function InvestigationDetailPage() {
                           <button
                             type="button"
                             onClick={() => setActiveFilter('insufficient')}
-                            className="hover:text-[#202522] transition-colors cursor-pointer"
+                            className="hover:text-[#202522] dark:hover:text-[var(--rc-ink)] transition-colors cursor-pointer"
                           >
                             Insufficient {groupedEvidence.insufficient.length}
                           </button>
@@ -394,25 +394,25 @@ export default function InvestigationDetailPage() {
               </div>
 
               <div className="pt-2 space-y-2">
-                <h2 className="font-mono text-[11px] text-[#777970]">
+                <h2 className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                   Investigation summary
                 </h2>
-                <p className="text-[16px] text-[#202522] leading-[1.75] max-w-prose">
+                <p className="text-[16px] text-[#202522] dark:text-[var(--rc-ink-prose)] leading-[1.75] max-w-prose">
                   {investigation.summary}
                 </p>
               </div>
             </header>
 
             {investigation.status === 'pending' ? (
-              <section className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <section className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] dark:bg-[var(--rc-surface)] dark:border-[var(--rc-border)] dark:shadow-[var(--rc-shadow-card)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-start gap-3">
                   <Clock
-                    className="w-5 h-5 text-[#245B49] shrink-0 mt-0.5"
+                    className="w-5 h-5 text-[#245B49] dark:text-[var(--rc-accent)] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
-                  <div className="text-[14px] text-[#202522] leading-relaxed">
+                  <div className="text-[14px] text-[#202522] dark:text-[var(--rc-ink)] leading-relaxed">
                     <p className="font-semibold mb-0.5">Pending analysis record</p>
-                    <p className="text-[#777970]">
+                    <p className="text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                       This claim was stored before live evidence retrieval finished. Run a
                       new investigation to generate a full cited report.
                     </p>
@@ -420,19 +420,19 @@ export default function InvestigationDetailPage() {
                 </div>
                 <Link
                   to="/investigate"
-                  className="px-4 py-2 rounded-md bg-[#245B49] hover:bg-[#1B4739] text-[#FFFEFA] text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
+                  className="px-4 py-2 rounded-md bg-[#245B49] hover:bg-[#1B4739] text-[#FFFEFA] dark:bg-[var(--rc-cta-bg)] dark:hover:bg-[var(--rc-cta-hover)] dark:text-[var(--rc-cta-ink)] dark:shadow-[var(--rc-shadow-cta)] text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 self-start sm:self-center"
                 >
                   Start another investigation
                 </Link>
               </section>
             ) : (
               <section className="space-y-8">
-                <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#DEDCD3]">
+                <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#DEDCD3] dark:border-[var(--rc-border)]">
                   <div className="space-y-1">
-                    <p className="font-mono text-[11px] text-[#245B49]">
+                    <p className="font-mono text-[11px] text-[#245B49] dark:text-[var(--rc-accent)]">
                       Retrieved source record
                     </p>
-                    <h2 className="font-serif text-[26px] sm:text-[30px] font-normal text-[#202522]">
+                    <h2 className="font-serif text-[26px] sm:text-[30px] font-normal text-[#202522] dark:text-[var(--rc-ink)]">
                       Evidence breakdown
                     </h2>
                   </div>
@@ -442,7 +442,7 @@ export default function InvestigationDetailPage() {
                     className="flex flex-wrap items-center gap-2 self-start"
                   >
                     <div
-                      className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-[#FFFEFA] border border-[#DEDCD3]"
+                      className="flex flex-wrap items-center gap-1 p-1 rounded-md bg-[#FFFEFA] border border-[#DEDCD3] dark:bg-[var(--rc-surface)] dark:border-[var(--rc-border)]"
                       role="tablist"
                       aria-label="Filter evidence classification"
                     >
@@ -453,8 +453,8 @@ export default function InvestigationDetailPage() {
                         onClick={() => setActiveFilter('all')}
                         className={`px-3 py-1.5 text-[12px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
                           activeFilter === 'all'
-                            ? 'bg-[#245B49] text-[#FFFEFA]'
-                            : 'text-[#777970] hover:text-[#202522]'
+                            ? 'bg-[#245B49] text-[#FFFEFA] dark:bg-[var(--rc-cta-bg)] dark:text-[var(--rc-cta-ink)]'
+                            : 'text-[#777970] hover:text-[#202522] dark:text-[var(--rc-ink-secondary)] dark:hover:text-[var(--rc-ink)]'
                         }`}
                       >
                         All (<span className="font-mono tabular-nums">{totalSources}</span>)
@@ -471,8 +471,8 @@ export default function InvestigationDetailPage() {
                             onClick={() => setActiveFilter(section.key)}
                             className={`px-3 py-1.5 text-[12px] font-medium rounded transition-colors whitespace-nowrap cursor-pointer ${
                               activeFilter === section.key
-                                ? 'bg-[#245B49] text-[#FFFEFA]'
-                                : 'text-[#777970] hover:text-[#202522]'
+                                ? 'bg-[#245B49] text-[#FFFEFA] dark:bg-[var(--rc-cta-bg)] dark:text-[var(--rc-cta-ink)]'
+                                : 'text-[#777970] hover:text-[#202522] dark:text-[var(--rc-ink-secondary)] dark:hover:text-[var(--rc-ink)]'
                             }`}
                           >
                             {section.title.replace(' evidence', '')} (
@@ -486,7 +486,7 @@ export default function InvestigationDetailPage() {
                       <button
                         type="button"
                         onClick={handleToggleExpandAll}
-                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#777970] hover:text-[#202522] transition-colors whitespace-nowrap cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[12px] font-medium text-[#777970] hover:text-[#202522] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:hover:bg-[var(--rc-elevated-hover)] dark:text-[var(--rc-ink-secondary)] dark:hover:text-[var(--rc-ink)] transition-colors whitespace-nowrap cursor-pointer"
                       >
                         <ChevronsDownUp className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{allExpanded ? 'Collapse all' : 'Expand all'}</span>
@@ -519,7 +519,7 @@ export default function InvestigationDetailPage() {
                         </div>
 
                         {items.length === 0 ? (
-                          <div className="rounded-md border border-dashed border-[#C9C5B9] bg-[#FFFEFA]/60 px-5 py-4 text-[14px] text-[#777970]">
+                          <div className="rounded-md border border-dashed border-[#C9C5B9] bg-[#FFFEFA]/60 dark:border-[var(--rc-border-strong)] dark:bg-[var(--rc-surface)] px-5 py-4 text-[14px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                             {section.emptyText}
                           </div>
                         ) : (
@@ -542,16 +542,16 @@ export default function InvestigationDetailPage() {
             )}
 
             {investigation.limitations?.length ? (
-              <section className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] p-6 sm:p-8 space-y-4">
-                <div className="space-y-1 pb-3 border-b border-[#DEDCD3]">
-                  <p className="font-mono text-[11px] text-[#777970]">
+              <section className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] dark:bg-[var(--rc-surface)] dark:border-[var(--rc-border)] dark:shadow-[var(--rc-shadow-card)] p-6 sm:p-8 space-y-4">
+                <div className="space-y-1 pb-3 border-b border-[#DEDCD3] dark:border-[var(--rc-border)]">
+                  <p className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                     Scope &amp; evidentiary gaps
                   </p>
-                  <h2 className="font-serif text-2xl font-normal text-[#202522]">
+                  <h2 className="font-serif text-2xl font-normal text-[#202522] dark:text-[var(--rc-ink)]">
                     What this investigation cannot establish
                   </h2>
                 </div>
-                <ul className="space-y-2.5 text-[14.5px] text-[#202522] list-disc pl-5 leading-relaxed max-w-prose">
+                <ul className="space-y-2.5 text-[14.5px] text-[#202522] dark:text-[var(--rc-ink-prose)] list-disc pl-5 leading-relaxed max-w-prose">
                   {investigation.limitations.map((item, idx) => (
                     <li key={idx}>{item}</li>
                   ))}
@@ -561,12 +561,12 @@ export default function InvestigationDetailPage() {
 
             <footer
               data-no-print="true"
-              className="pt-6 border-t border-[#DEDCD3] flex flex-wrap items-center justify-between gap-4"
+              className="pt-6 border-t border-[#DEDCD3] dark:border-[var(--rc-border)] flex flex-wrap items-center justify-between gap-4"
             >
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   to="/history"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[13px] font-medium text-[#202522] transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[13px] font-medium text-[#202522] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:hover:bg-[var(--rc-elevated-hover)] dark:text-[var(--rc-ink)] transition-colors whitespace-nowrap"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Back to history</span>
@@ -574,7 +574,7 @@ export default function InvestigationDetailPage() {
 
                 <Link
                   to="/investigate"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#245B49] hover:bg-[#1B4739] text-[#FFFEFA] text-[13px] font-semibold transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#245B49] hover:bg-[#1B4739] text-[#FFFEFA] dark:bg-[var(--rc-cta-bg)] dark:hover:bg-[var(--rc-cta-hover)] dark:text-[var(--rc-cta-ink)] dark:shadow-[var(--rc-shadow-cta)] text-[13px] font-semibold transition-colors whitespace-nowrap"
                 >
                   <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Start another investigation</span>
@@ -584,7 +584,7 @@ export default function InvestigationDetailPage() {
               <button
                 type="button"
                 onClick={() => setConfirmOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:border-[#D8B4AD] hover:text-[#8F352E] text-[13px] font-medium text-[#777970] transition-colors cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:border-[#D8B4AD] hover:text-[#8F352E] text-[13px] font-medium text-[#777970] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:text-[var(--rc-ink-secondary)] dark:hover:border-[var(--rc-contradict-border)] dark:hover:text-[var(--rc-contradict-ink)] transition-colors cursor-pointer whitespace-nowrap"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Delete investigation</span>

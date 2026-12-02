@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { ThemeProvider } from './context/ThemeContext.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
 import HistoryPage from './pages/HistoryPage.jsx';
 import InvestigatePage from './pages/InvestigatePage.jsx';
@@ -12,8 +13,9 @@ import RegisterPage from './pages/RegisterPage.jsx';
 
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <AuthProvider>
+    <ThemeProvider>
+      <MotionConfig reducedMotion="user">
+        <AuthProvider>
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<LandingPage />} />
@@ -56,5 +58,6 @@ export default function App() {
         </BrowserRouter>
       </AuthProvider>
     </MotionConfig>
+    </ThemeProvider>
   );
 }

@@ -8,9 +8,9 @@ export default function LoadingSpinner({ label = 'Loading...', size = 'md' }) {
     <div
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-2 text-[13px] text-[#777970]"
+      className="inline-flex items-center gap-2 text-[13px] text-[#777970] dark:text-[var(--rc-ink-secondary)]"
     >
-      <Loader2 className={`${sizeClass} animate-spin text-[#245B49]`} aria-hidden="true" />
+      <Loader2 className={`${sizeClass} animate-spin text-[#245B49] dark:text-[var(--rc-accent)]`} aria-hidden="true" />
       <span>{label}</span>
     </div>
   );

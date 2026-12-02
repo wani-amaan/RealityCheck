@@ -135,7 +135,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F2EA] text-[#202522] flex flex-col">
+    <div className="min-h-screen bg-[#F5F2EA] text-[#202522] dark:bg-[var(--rc-bg)] dark:text-[var(--rc-ink)] flex flex-col">
       <Navbar />
 
       <main className="flex-1">
@@ -147,15 +147,15 @@ export default function LandingPage() {
               transition={{ duration: 0.32, ease: EDITORIAL_EASE }}
               className="lg:col-span-6 flex flex-col justify-center"
             >
-              <p className="font-mono text-[11px] tracking-[0.06em] text-[#245B49] mb-4">
+              <p className="font-mono text-[11px] tracking-[0.06em] text-[#245B49] dark:text-[var(--rc-accent)] mb-4">
                 Don&apos;t Just Believe. Investigate.
               </p>
 
-              <h1 className="font-serif text-[44px] sm:text-[58px] lg:text-[72px] font-normal tracking-[-0.025em] text-[#202522] leading-[1.03] text-balance mb-6">
+              <h1 className="font-serif text-[44px] sm:text-[58px] lg:text-[72px] font-normal tracking-[-0.025em] text-[#202522] dark:text-[var(--rc-ink)] leading-[1.03] text-balance mb-6">
                 Every claim deserves a closer look.
               </h1>
 
-              <p className="text-[16px] sm:text-[17px] text-[#777970] leading-[1.65] max-w-xl mb-8">
+              <p className="text-[16px] sm:text-[17px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-[1.65] max-w-xl mb-8">
                 Investigate the information behind the headlines. Compare evidence, examine
                 sources and understand what the available research actually says.
               </p>
@@ -164,7 +164,7 @@ export default function LandingPage() {
                 <motion.div whileTap={{ scale: 0.985 }}>
                   <Link
                     to={primaryDestination}
-                    className="inline-flex items-center gap-2 px-6 py-3 text-[14px] font-semibold rounded-md bg-[#245B49] hover:bg-[#1B4739] text-[#FFFEFA] transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-6 py-3 text-[14px] font-semibold rounded-md bg-[#245B49] hover:bg-[#1B4739] text-[#FFFEFA] dark:bg-[var(--rc-cta-bg)] dark:hover:bg-[var(--rc-cta-hover)] dark:text-[var(--rc-cta-ink)] dark:shadow-[var(--rc-shadow-cta)] transition-colors whitespace-nowrap shrink-0"
                   >
                     <span>Start an investigation</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -175,14 +175,14 @@ export default function LandingPage() {
                   type="button"
                   whileTap={{ scale: 0.985 }}
                   onClick={handleExploreExample}
-                  className="inline-flex items-center gap-2 px-5 py-3 text-[14px] font-medium rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[#202522] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-3 text-[14px] font-medium rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[#202522] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:hover:bg-[var(--rc-elevated-hover)] dark:hover:border-[var(--rc-border-strong)] dark:text-[var(--rc-ink)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <FileSearch className="w-4 h-4 text-[#245B49]" aria-hidden="true" />
+                  <FileSearch className="w-4 h-4 text-[#245B49] dark:text-[var(--rc-accent)]" aria-hidden="true" />
                   <span>Explore an example</span>
                 </motion.button>
               </div>
 
-              <div className="mt-10 pt-6 border-t border-[#DEDCD3] flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] font-mono text-[#777970]">
+              <div className="mt-10 pt-6 border-t border-[#DEDCD3] dark:border-[var(--rc-border)] flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] font-mono text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                 <span>Verified source URLs</span>
                 <span aria-hidden="true">·</span>
                 <span>Supporting vs. contradicting split</span>
@@ -198,10 +198,10 @@ export default function LandingPage() {
               transition={{ duration: 0.35, delay: 0.08, ease: EDITORIAL_EASE }}
               className="lg:col-span-6 flex"
             >
-              <div className="w-full editorial-grid-bg rounded-xl border border-[#DEDCD3] p-4 sm:p-6 flex flex-col justify-between">
-                <div className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] shadow-[0_1px_2px_rgba(32,37,34,0.04)] overflow-hidden">
-                  <div className="px-4 sm:px-5 py-3 border-b border-[#DEDCD3] bg-[#F5F2EA]/65 flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] text-[#777970]">
+              <div className="w-full editorial-grid-bg rounded-xl border border-[#DEDCD3] dark:border-[var(--rc-border)] p-4 sm:p-6 flex flex-col justify-between">
+                <div className="rounded-lg bg-[#FFFEFA] border border-[#DEDCD3] shadow-[0_1px_2px_rgba(32,37,34,0.04)] dark:bg-[var(--rc-surface)] dark:border-[var(--rc-border-strong)] dark:shadow-[var(--rc-shadow-elevated)] overflow-hidden">
+                  <div className="px-4 sm:px-5 py-3 border-b border-[#DEDCD3] bg-[#F5F2EA]/65 dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface-band)] flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                       {activeSample.reportCode} · {activeSample.date}
                     </span>
 
@@ -221,8 +221,8 @@ export default function LandingPage() {
                             onClick={() => setSelectedId(sample.id)}
                             className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
                               active
-                                ? 'bg-[#245B49] text-[#FFFEFA]'
-                                : 'text-[#777970] hover:text-[#202522] hover:bg-[#EFECE3]'
+                                ? 'bg-[#245B49] text-[#FFFEFA] dark:bg-[var(--rc-cta-bg)] dark:text-[var(--rc-cta-ink)]'
+                                : 'text-[#777970] hover:text-[#202522] hover:bg-[#EFECE3] dark:text-[var(--rc-ink-secondary)] dark:hover:text-[var(--rc-ink)] dark:hover:bg-[var(--rc-elevated)]'
                             }`}
                           >
                             {sample.tabLabel}
@@ -243,58 +243,58 @@ export default function LandingPage() {
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1.5 flex-1 min-w-[200px]">
-                          <p className="font-mono text-[11px] text-[#777970]">
+                          <p className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                             Claim under review · {activeSample.category}
                           </p>
-                          <h2 className="font-serif text-[22px] sm:text-[24px] font-medium text-[#202522] leading-snug">
+                          <h2 className="font-serif text-[22px] sm:text-[24px] font-medium text-[#202522] dark:text-[var(--rc-ink)] leading-snug">
                             &ldquo;{activeSample.claim}&rdquo;
                           </h2>
                         </div>
                         <AssessmentBadge assessment={activeSample.assessment} />
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-4 border-t border-[#DEDCD3]">
-                        <div className="rounded-md border border-[#C6D9CB] bg-[#DCE9DF]/60 p-3.5 space-y-2">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-4 border-t border-[#DEDCD3] dark:border-[var(--rc-border)]">
+                        <div className="rounded-md border border-[#C6D9CB] bg-[#DCE9DF]/60 dark:border-[var(--rc-support-border)] dark:bg-[var(--rc-support-tint)] p-3.5 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#1D4A3B]">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#1D4A3B] dark:text-[var(--rc-support-ink)]">
                               <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                               Supporting
                             </span>
-                            <span className="font-mono text-[10px] text-[#4C6457]">
+                            <span className="font-mono text-[10px] text-[#4C6457] dark:text-[var(--rc-support-meta)]">
                               {activeSample.supporting.date}
                             </span>
                           </div>
-                          <p className="text-[12px] font-semibold text-[#202522]">
+                          <p className="text-[12px] font-semibold text-[#202522] dark:text-[var(--rc-ink)]">
                             {activeSample.supporting.publisher}
                           </p>
-                          <p className="text-[12.5px] text-[#202522]/85 leading-relaxed">
+                          <p className="text-[12.5px] text-[#202522]/85 dark:text-[var(--rc-ink-prose)] leading-relaxed">
                             {activeSample.supporting.excerpt}
                           </p>
                         </div>
 
-                        <div className="rounded-md border border-[#DFC3BD] bg-[#F1DEDA]/65 p-3.5 space-y-2">
+                        <div className="rounded-md border border-[#DFC3BD] bg-[#F1DEDA]/65 dark:border-[var(--rc-contradict-border)] dark:bg-[var(--rc-contradict-tint)] p-3.5 space-y-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#6E2924]">
+                            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium text-[#6E2924] dark:text-[var(--rc-contradict-ink)]">
                               <XCircle className="w-3.5 h-3.5" aria-hidden="true" />
                               Contradicting
                             </span>
-                            <span className="font-mono text-[10px] text-[#7D4B46]">
+                            <span className="font-mono text-[10px] text-[#7D4B46] dark:text-[var(--rc-contradict-meta)]">
                               {activeSample.contradicting.date}
                             </span>
                           </div>
-                          <p className="text-[12px] font-semibold text-[#202522]">
+                          <p className="text-[12px] font-semibold text-[#202522] dark:text-[var(--rc-ink)]">
                             {activeSample.contradicting.publisher}
                           </p>
-                          <p className="text-[12.5px] text-[#202522]/85 leading-relaxed">
+                          <p className="text-[12.5px] text-[#202522]/85 dark:text-[var(--rc-ink-prose)] leading-relaxed">
                             {activeSample.contradicting.excerpt}
                           </p>
                         </div>
                       </div>
 
                       <div className="rounded-md border border-[#DFCFA3] bg-[#F2E8CE]/60 px-3.5 py-2.5 flex items-start gap-2.5 text-[12.5px] text-[#4D3D1A] leading-relaxed">
-                        <Scale className="w-4 h-4 shrink-0 mt-0.5 text-[#5C491F]" aria-hidden="true" />
+                        <Scale className="w-4 h-4 shrink-0 mt-0.5 text-[#5C491F] dark:text-[var(--rc-context-ink)]" aria-hidden="true" />
                         <div>
-                          <span className="font-mono text-[11px] font-medium mr-1.5">
+                          <span className="font-mono text-[11px] font-medium dark:text-[var(--rc-context-ink)] mr-1.5">
                             Contextual note:
                           </span>
                           <span>{activeSample.contextualNote}</span>
@@ -304,7 +304,7 @@ export default function LandingPage() {
                   </AnimatePresence>
                 </div>
 
-                <div className="mt-3 px-1 flex items-center justify-between text-[11px] font-mono text-[#777970]">
+                <div className="mt-3 px-1 flex items-center justify-between text-[11px] font-mono text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                   <span>Sample format preview</span>
                   <span>Live reports cite retrieved URLs verbatim</span>
                 </div>
@@ -313,15 +313,15 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="border-y border-[#DEDCD3] bg-[#FFFEFA]">
+        <section className="border-y border-[#DEDCD3] bg-[#FFFEFA] dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface-band)]">
           <div className="max-w-6xl mx-auto px-5 sm:px-8 py-12 sm:py-16 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div className="lg:col-span-7">
-              <p className="font-serif text-3xl sm:text-4xl lg:text-[44px] font-normal tracking-[-0.02em] text-[#202522] leading-tight">
+              <p className="font-serif text-3xl sm:text-4xl lg:text-[44px] font-normal tracking-[-0.02em] text-[#202522] dark:text-[var(--rc-ink)] leading-tight">
                 Evidence first. Conclusions second.
               </p>
             </div>
             <div className="lg:col-span-5">
-              <p className="text-[15px] text-[#777970] leading-relaxed">
+              <p className="text-[15px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed">
                 Most tools hand you a confident paragraph with hidden assumptions.
                 RealityCheck puts the retrieved passages, publisher origins, and
                 unanswered gaps on the table first.
@@ -333,24 +333,24 @@ export default function LandingPage() {
         <section id="how-it-works" className="max-w-6xl mx-auto px-5 sm:px-8 py-20 lg:py-24">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
             <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-              <p className="font-mono text-[11px] tracking-[0.06em] text-[#245B49]">
+              <p className="font-mono text-[11px] tracking-[0.06em] text-[#245B49] dark:text-[var(--rc-accent)]">
                 How it works
               </p>
-              <h2 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#202522] leading-[1.15] text-balance">
+              <h2 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#202522] dark:text-[var(--rc-ink)] leading-[1.15] text-balance">
                 A transparent pipeline from raw claim to cited dossier
               </h2>
-              <p className="text-[15px] text-[#777970] leading-relaxed">
+              <p className="text-[15px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed">
                 Every report follows a structured four-part editorial workflow designed to
                 preserve source traceability and prevent fabricated citations.
               </p>
 
               <div className="pt-4">
-                <div className="rounded-lg border border-[#DEDCD3] bg-[#FFFEFA] p-4 space-y-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#777970]">
+                <div className="rounded-lg border border-[#DEDCD3] bg-[#FFFEFA] dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface)] dark:shadow-[var(--rc-shadow-card)] p-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                     <span>Citation integrity check</span>
-                    <span className="text-[#245B49] font-medium">Strict URL match</span>
+                    <span className="text-[#245B49] dark:text-[var(--rc-accent)] font-medium">Strict URL match</span>
                   </div>
-                  <p className="text-[13px] text-[#202522] leading-relaxed">
+                  <p className="text-[13px] text-[#202522] dark:text-[var(--rc-ink-prose)] leading-relaxed">
                     Any source URL returned during analysis must match a URL retrieved in
                     the live search step—unverified links are rejected before saving.
                   </p>
@@ -358,22 +358,22 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="lg:col-span-7 border-t border-[#DEDCD3]">
+            <div className="lg:col-span-7 border-t border-[#DEDCD3] dark:border-[var(--rc-border)]">
               {PROCESS_STEPS.map((step) => (
                 <div
                   key={step.number}
-                  className="py-7 border-b border-[#DEDCD3] grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-baseline"
+                  className="py-7 border-b border-[#DEDCD3] dark:border-[var(--rc-border)] grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-baseline"
                 >
                   <div className="sm:col-span-2">
-                    <span className="font-mono text-[13px] text-[#245B49] tabular-nums font-medium">
+                    <span className="font-mono text-[13px] text-[#245B49] dark:text-[var(--rc-accent)] tabular-nums font-medium">
                       {step.number}
                     </span>
                   </div>
                   <div className="sm:col-span-10 space-y-2">
-                    <h3 className="font-serif text-2xl font-normal text-[#202522]">
+                    <h3 className="font-serif text-2xl font-normal text-[#202522] dark:text-[var(--rc-ink)]">
                       {step.title}
                     </h3>
-                    <p className="text-[15px] text-[#777970] leading-relaxed">
+                    <p className="text-[15px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed">
                       {step.body}
                     </p>
                   </div>
@@ -383,67 +383,67 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="about" className="border-t border-[#DEDCD3] bg-[#FFFEFA] py-20 lg:py-24">
+        <section id="about" className="border-t border-[#DEDCD3] bg-[#FFFEFA] dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface-band)] py-20 lg:py-24">
           <div className="max-w-6xl mx-auto px-5 sm:px-8 space-y-12">
             <div className="max-w-2xl space-y-3">
-              <p className="font-mono text-[11px] tracking-[0.06em] text-[#245B49]">
+              <p className="font-mono text-[11px] tracking-[0.06em] text-[#245B49] dark:text-[var(--rc-accent)]">
                 Editorial architecture
               </p>
-              <h2 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#202522] leading-[1.15] text-balance">
+              <h2 className="font-serif text-3xl sm:text-4xl font-normal tracking-[-0.02em] text-[#202522] dark:text-[var(--rc-ink)] leading-[1.15] text-balance">
                 Designed for reading complex evidence without visual noise
               </h2>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              <article className="lg:col-span-7 rounded-lg border border-[#DEDCD3] bg-[#F5F2EA]/55 p-7 sm:p-8 flex flex-col justify-between gap-6">
+              <article className="lg:col-span-7 rounded-lg border border-[#DEDCD3] bg-[#F5F2EA]/55 dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface)] dark:shadow-[var(--rc-shadow-card)] p-7 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="space-y-3">
-                  <span className="font-mono text-[11px] text-[#777970]">
+                  <span className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                     01 · Discover relevant sources
                   </span>
-                  <h3 className="font-serif text-2xl sm:text-[28px] font-normal text-[#202522] leading-snug">
+                  <h3 className="font-serif text-2xl sm:text-[28px] font-normal text-[#202522] dark:text-[var(--rc-ink)] leading-snug">
                     Live search retrieval with automatic URL deduplication
                   </h3>
-                  <p className="text-[15px] text-[#777970] leading-relaxed max-w-xl">
+                  <p className="text-[15px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed max-w-xl">
                     Before any summary is written, RealityCheck retrieves live web sources,
                     strips tracking parameters, removes duplicate mirrors, and preserves the
                     original publisher domain and publication date.
                   </p>
                 </div>
 
-                <div className="rounded-md border border-[#DEDCD3] bg-[#FFFEFA] divide-y divide-[#DEDCD3] font-mono text-[12px]">
+                <div className="rounded-md border border-[#DEDCD3] bg-[#FFFEFA] divide-y divide-[#DEDCD3] dark:border-[var(--rc-border)] dark:bg-[var(--rc-recessed)] dark:divide-[var(--rc-border)] font-mono text-[12px]">
                   <div className="px-4 py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-[#202522] truncate">example.org/report?utm_source=...</span>
-                    <span className="text-[#245B49] shrink-0">Canonical kept</span>
+                    <span className="text-[#202522] dark:text-[var(--rc-ink)] truncate">example.org/report?utm_source=...</span>
+                    <span className="text-[#245B49] dark:text-[var(--rc-support-ink)] shrink-0">Canonical kept</span>
                   </div>
                   <div className="px-4 py-2.5 flex items-center justify-between gap-3">
-                    <span className="text-[#777970] truncate">www.example.org/report/</span>
-                    <span className="text-[#777970] shrink-0">Duplicate skipped</span>
+                    <span className="text-[#777970] dark:text-[var(--rc-ink-secondary)] truncate">www.example.org/report/</span>
+                    <span className="text-[#777970] dark:text-[var(--rc-ink-secondary)] shrink-0">Duplicate skipped</span>
                   </div>
                 </div>
               </article>
 
-              <article className="lg:col-span-5 rounded-lg border border-[#DEDCD3] bg-[#FFFEFA] p-7 sm:p-8 flex flex-col justify-between gap-6">
+              <article className="lg:col-span-5 rounded-lg border border-[#DEDCD3] bg-[#FFFEFA] dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface)] dark:shadow-[var(--rc-shadow-card)] p-7 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="space-y-3">
-                  <span className="font-mono text-[11px] text-[#777970]">
+                  <span className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                     02 · Compare different perspectives
                   </span>
-                  <h3 className="font-serif text-2xl font-normal text-[#202522] leading-snug">
+                  <h3 className="font-serif text-2xl font-normal text-[#202522] dark:text-[var(--rc-ink)] leading-snug">
                     Side-by-side separation instead of one averaged answer
                   </h3>
-                  <p className="text-[14.5px] text-[#777970] leading-relaxed">
+                  <p className="text-[14.5px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed">
                     Evidence passages are sorted into distinct buckets so supporting
                     findings never erase contradicting observations or crucial context.
                   </p>
                 </div>
 
                 <div className="space-y-2 font-mono text-[12px]">
-                  <div className="px-3.5 py-2 rounded border border-[#B7D2BF] bg-[#DCE9DF] text-[#1D4A3B]">
+                  <div className="px-3.5 py-2 rounded border border-[#B7D2BF] bg-[#DCE9DF] text-[#1D4A3B] dark:border-[var(--rc-support-border)] dark:bg-[var(--rc-support-bg)] dark:text-[var(--rc-support-ink)]">
                     Supporting evidence · Direct confirmation
                   </div>
-                  <div className="px-3.5 py-2 rounded border border-[#DEC0B9] bg-[#F1DEDA] text-[#6E2924]">
+                  <div className="px-3.5 py-2 rounded border border-[#DEC0B9] bg-[#F1DEDA] text-[#6E2924] dark:border-[var(--rc-contradict-border)] dark:bg-[var(--rc-contradict-bg)] dark:text-[var(--rc-contradict-ink)]">
                     Contradicting evidence · Counter-findings
                   </div>
-                  <div className="px-3.5 py-2 rounded border border-[#DFCFA3] bg-[#F2E8CE] text-[#5C491F]">
+                  <div className="px-3.5 py-2 rounded border border-[#DFCFA3] bg-[#F2E8CE] text-[#5C491F] dark:border-[var(--rc-context-border)] dark:bg-[var(--rc-context-bg)] dark:text-[var(--rc-context-ink)]">
                     Contextual evidence · Scope &amp; nuance
                   </div>
                 </div>
@@ -451,45 +451,45 @@ export default function LandingPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-              <article className="lg:col-span-5 rounded-lg border border-[#DEDCD3] bg-[#FFFEFA] p-7 sm:p-8 flex flex-col justify-between gap-5">
+              <article className="lg:col-span-5 rounded-lg border border-[#DEDCD3] bg-[#FFFEFA] dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface)] dark:shadow-[var(--rc-shadow-card)] p-7 sm:p-8 flex flex-col justify-between gap-5">
                 <div className="space-y-3">
-                  <span className="font-mono text-[11px] text-[#777970]">
+                  <span className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                     03 · Understand conflicting evidence
                   </span>
-                  <h3 className="font-serif text-2xl font-normal text-[#202522] leading-snug">
+                  <h3 className="font-serif text-2xl font-normal text-[#202522] dark:text-[var(--rc-ink)] leading-snug">
                     Honest uncertainty over forced verdicts
                   </h3>
-                  <p className="text-[14.5px] text-[#777970] leading-relaxed">
+                  <p className="text-[14.5px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed">
                     When retrieved snippets conflict or lack primary data, RealityCheck
                     explicitly labels the record as mixed or insufficient evidence and lists
                     what the investigation cannot establish.
                   </p>
                 </div>
-                <p className="pt-4 border-t border-[#DEDCD3] font-mono text-[11px] text-[#777970]">
+                <p className="pt-4 border-t border-[#DEDCD3] dark:border-[var(--rc-border)] font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                   Assessment reflects retrieved snippets—never absolute truth.
                 </p>
               </article>
 
-              <article className="lg:col-span-7 rounded-lg border border-[#DEDCD3] bg-[#F5F2EA]/55 p-7 sm:p-8 flex flex-col justify-between gap-6">
+              <article className="lg:col-span-7 rounded-lg border border-[#DEDCD3] bg-[#F5F2EA]/55 dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface)] dark:shadow-[var(--rc-shadow-card)] p-7 sm:p-8 flex flex-col justify-between gap-6">
                 <div className="space-y-3">
-                  <span className="font-mono text-[11px] text-[#777970]">
+                  <span className="font-mono text-[11px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                     04 · Review traceable citations
                   </span>
-                  <h3 className="font-serif text-2xl sm:text-[28px] font-normal text-[#202522] leading-snug">
+                  <h3 className="font-serif text-2xl sm:text-[28px] font-normal text-[#202522] dark:text-[var(--rc-ink)] leading-snug">
                     Every extracted passage links straight back to its origin
                   </h3>
-                  <p className="text-[15px] text-[#777970] leading-relaxed max-w-xl">
+                  <p className="text-[15px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed max-w-xl">
                     Inspect the quoted excerpt, read why it was classified that way, and
                     open the primary publisher URL in one click inside your private
                     investigation archive.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#DEDCD3] text-[13px]">
-                  <span className="font-mono text-[12px] text-[#777970]">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[#DEDCD3] dark:border-[var(--rc-border)] text-[13px]">
+                  <span className="font-mono text-[12px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                     Private archive · Searchable by claim &amp; assessment
                   </span>
-                  <span className="inline-flex items-center gap-1.5 font-medium text-[#245B49]">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-[#245B49] dark:text-[var(--rc-accent)]">
                     <span>View original source</span>
                     <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                   </span>
@@ -499,15 +499,15 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="border-t border-[#DEDCD3] bg-[#F5F2EA] py-20 lg:py-24">
+        <section className="border-t border-[#DEDCD3] bg-[#F5F2EA] dark:border-[var(--rc-border)] dark:bg-[var(--rc-bg)] py-20 lg:py-24">
           <div className="max-w-4xl mx-auto px-5 sm:px-8 text-center space-y-6">
-            <p className="font-mono text-[11px] tracking-[0.06em] text-[#245B49]">
+            <p className="font-mono text-[11px] tracking-[0.06em] text-[#245B49] dark:text-[var(--rc-accent)]">
               Ready to examine a source
             </p>
-            <h2 className="font-serif text-3xl sm:text-5xl font-normal tracking-[-0.025em] text-[#202522] leading-[1.1] text-balance">
+            <h2 className="font-serif text-3xl sm:text-5xl font-normal tracking-[-0.025em] text-[#202522] dark:text-[var(--rc-ink)] leading-[1.1] text-balance">
               Make your next claim worth investigating.
             </h2>
-            <p className="text-[16px] text-[#777970] max-w-xl mx-auto leading-relaxed">
+            <p className="text-[16px] text-[#777970] dark:text-[var(--rc-ink-secondary)] max-w-xl mx-auto leading-relaxed">
               Open your research desk to submit a claim, inspect retrieved sources, and
               build a structured dossier you can revisit anytime.
             </p>
@@ -515,7 +515,7 @@ export default function LandingPage() {
               <motion.div whileTap={{ scale: 0.985 }}>
                 <Link
                   to={primaryDestination}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-[14px] font-semibold rounded-md bg-[#245B49] hover:bg-[#1B4739] text-[#FFFEFA] transition-colors"
+                  className="inline-flex items-center gap-2 px-6 py-3 text-[14px] font-semibold rounded-md bg-[#245B49] hover:bg-[#1B4739] text-[#FFFEFA] dark:bg-[var(--rc-cta-bg)] dark:hover:bg-[var(--rc-cta-hover)] dark:text-[var(--rc-cta-ink)] dark:shadow-[var(--rc-shadow-cta)] transition-colors"
                 >
                   <span>Start an investigation</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -524,7 +524,7 @@ export default function LandingPage() {
               {!isAuthenticated ? (
                 <Link
                   to="/login"
-                  className="inline-flex items-center px-5 py-3 text-[14px] font-medium rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[#202522] transition-colors"
+                  className="inline-flex items-center px-5 py-3 text-[14px] font-medium rounded-md border border-[#DEDCD3] bg-[#FFFEFA] hover:bg-[#EFECE3] text-[#202522] dark:border-[var(--rc-border)] dark:bg-[var(--rc-elevated)] dark:hover:bg-[var(--rc-elevated-hover)] dark:hover:border-[var(--rc-border-strong)] dark:text-[var(--rc-ink)] transition-colors"
                 >
                   Login to existing desk
                 </Link>
@@ -534,38 +534,38 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-[#DEDCD3] bg-[#FFFEFA] py-10">
+      <footer className="border-t border-[#DEDCD3] bg-[#FFFEFA] dark:border-[var(--rc-border)] dark:bg-[var(--rc-surface-band)] py-10">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="space-y-1.5">
             <BrandMark to="/" />
-            <p className="text-[12.5px] text-[#777970]">
+            <p className="text-[12.5px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
               Don&apos;t Just Believe. Investigate. · Evidence assessments reflect retrieved sources.
             </p>
             {FOOTER_AUTHOR_NAME ? (
-              <p className="text-[12px] text-[#777970]">
+              <p className="text-[12px] text-[#777970] dark:text-[var(--rc-ink-secondary)]">
                 Built by{' '}
                 {FOOTER_GITHUB_URL ? (
                   <a
                     href={FOOTER_GITHUB_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="font-medium text-[#202522] underline decoration-[#DEDCD3] underline-offset-4 hover:text-[#245B49] hover:decoration-[#245B49] transition-colors"
+                    className="font-medium text-[#202522] dark:text-[var(--rc-ink)] underline decoration-[#DEDCD3] dark:decoration-[var(--rc-border-strong)] underline-offset-4 hover:text-[#245B49] dark:hover:text-[var(--rc-accent)] hover:decoration-[#245B49] dark:hover:decoration-[var(--rc-accent)] transition-colors"
                   >
                     {FOOTER_AUTHOR_NAME}
                   </a>
                 ) : (
-                  <span className="font-medium text-[#202522]">{FOOTER_AUTHOR_NAME}</span>
+                  <span className="font-medium text-[#202522] dark:text-[var(--rc-ink)]">{FOOTER_AUTHOR_NAME}</span>
                 )}{' '}
                 &middot; Apache-2.0 Open Source
               </p>
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-[13px] font-medium text-[#777970]">
-            <a href="#how-it-works" className="hover:text-[#202522] transition-colors">
+          <div className="flex flex-wrap items-center gap-6 text-[13px] font-medium text-[#777970] dark:text-[var(--rc-ink-secondary)]">
+            <a href="#how-it-works" className="hover:text-[#202522] dark:hover:text-[var(--rc-ink)] transition-colors">
               How it works
             </a>
-            <a href="#about" className="hover:text-[#202522] transition-colors">
+            <a href="#about" className="hover:text-[#202522] dark:hover:text-[var(--rc-ink)] transition-colors">
               About
             </a>
             {FOOTER_GITHUB_URL ? (
@@ -573,16 +573,16 @@ export default function LandingPage() {
                 href={FOOTER_GITHUB_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 hover:text-[#202522] transition-colors"
+                className="inline-flex items-center gap-1 hover:text-[#202522] dark:hover:text-[var(--rc-ink)] transition-colors"
               >
                 <span>GitHub</span>
                 <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
               </a>
             ) : null}
-            <Link to="/login" className="hover:text-[#202522] transition-colors">
+            <Link to="/login" className="hover:text-[#202522] dark:hover:text-[var(--rc-ink)] transition-colors">
               Login
             </Link>
-            <Link to="/register" className="hover:text-[#245B49] text-[#202522] transition-colors">
+            <Link to="/register" className="hover:text-[#245B49] text-[#202522] dark:text-[var(--rc-ink)] dark:hover:text-[var(--rc-accent)] transition-colors">
               Get started
             </Link>
           </div>

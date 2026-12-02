@@ -19,10 +19,10 @@ export default function InvestigationCard({
 
   return (
     <>
-      <article className="py-5 border-b border-[#DEDCD3] last:border-b-0 flex flex-col gap-3">
+      <article className="py-5 border-b border-[#DEDCD3] dark:border-[var(--rc-border)] last:border-b-0 flex flex-col gap-3">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#777970] tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-[#777970] dark:text-[var(--rc-ink-secondary)] tabular-nums">
               <span>{investigation.category || 'General'}</span>
               <span aria-hidden="true">·</span>
               <span>{formatDate(investigation.created_at)}</span>
@@ -35,7 +35,7 @@ export default function InvestigationCard({
 
             <Link
               to={`/investigations/${investigation.id}`}
-              className="font-serif text-[19px] font-medium text-[#202522] hover:text-[#245B49] transition-colors leading-snug block"
+              className="font-serif text-[19px] font-medium text-[#202522] hover:text-[#245B49] dark:text-[var(--rc-ink)] dark:hover:text-[var(--rc-accent)] transition-colors leading-snug block"
             >
               {investigation.original_claim}
             </Link>
@@ -45,7 +45,7 @@ export default function InvestigationCard({
         </div>
 
         {investigation.summary ? (
-          <p className="text-[14px] text-[#777970] leading-relaxed line-clamp-2 max-w-3xl">
+          <p className="text-[14px] text-[#777970] dark:text-[var(--rc-ink-secondary)] leading-relaxed line-clamp-2 max-w-3xl">
             {investigation.summary}
           </p>
         ) : null}
@@ -53,7 +53,7 @@ export default function InvestigationCard({
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <Link
             to={`/investigations/${investigation.id}`}
-            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#245B49] hover:text-[#1B4739] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#245B49] hover:text-[#1B4739] dark:text-[var(--rc-accent)] dark:hover:text-[var(--rc-accent-hover)] transition-colors whitespace-nowrap"
           >
             <span>View report</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -64,7 +64,7 @@ export default function InvestigationCard({
               type="button"
               disabled={deleting}
               onClick={() => setConfirmOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#777970] hover:text-[#8F352E] transition-colors cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#777970] hover:text-[#8F352E] dark:text-[var(--rc-ink-secondary)] dark:hover:text-[var(--rc-contradict-ink)] transition-colors cursor-pointer disabled:opacity-50"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Delete</span>

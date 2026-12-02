@@ -8,7 +8,7 @@ export default function ProtectedRoute({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F5F2EA] flex items-center justify-center px-6">
+      <div className="min-h-screen bg-[#F5F2EA] dark:bg-[var(--rc-bg)] flex items-center justify-center px-6">
         <LoadingSpinner label="Verifying session..." />
       </div>
     );

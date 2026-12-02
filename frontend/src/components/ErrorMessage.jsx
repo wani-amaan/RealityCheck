@@ -16,12 +16,12 @@ export default function ErrorMessage({
     >
       <div className="flex items-start gap-2.5">
         <AlertCircle
-          className="w-4 h-4 text-[#8F352E] shrink-0 mt-0.5"
+          className="w-4 h-4 text-[#8F352E] dark:text-[var(--rc-contradict-ink)] shrink-0 mt-0.5"
           aria-hidden="true"
         />
         <div>
-          <p className="font-semibold text-[#3F1612]">{title}</p>
-          <p className="mt-0.5 text-[#59211C] leading-relaxed">{message}</p>
+          <p className="font-semibold text-[#3F1612] dark:text-[var(--rc-ink)]">{title}</p>
+          <p className="mt-0.5 text-[#59211C] dark:text-[var(--rc-contradict-ink)] leading-relaxed">{message}</p>
         </div>
       </div>
 
@@ -30,7 +30,7 @@ export default function ErrorMessage({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss error"
-          className="text-[#7E3933] hover:text-[#3F1612] p-1 rounded-md transition-colors cursor-pointer shrink-0"
+          className="text-[#7E3933] hover:text-[#3F1612] dark:text-[var(--rc-ink-secondary)] dark:hover:text-[var(--rc-ink)] p-1 rounded-md transition-colors cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
         </button>

@@ -8,7 +8,7 @@ import httpx
 OPENALEX_WORKS_URL = "https://api.openalex.org/works"
 CROSSREF_WORKS_URL = "https://api.crossref.org/works"
 EUROPE_PMC_SEARCH_URL = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
-ACADEMIC_USER_AGENT = "RealityCheck/1.0 (https://github.com/wani-amaan/RealityCheck)"
+ACADEMIC_USER_AGENT = "RealityCheck/1.0 (evidence-investigation-app)"
 
 _JATS_TAG_RE = re.compile(r"<[^>]+>")
 
