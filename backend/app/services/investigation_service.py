@@ -58,6 +58,7 @@ def run_investigation(
     search_provider, search_results = search_claim(
         cleaned_claim,
         max_results=target_results,
+        category=category,
         jurisdiction_focus=jurisdiction_focus,
         source_mode=source_mode,
         search_depth=search_depth,

@@ -23,6 +23,7 @@ class SearchQueryRequest(BaseModel):
 
     query: str = Field(..., min_length=3, max_length=5000)
     max_results: int = Field(default=7, ge=5, le=12)
+    category: str | None = Field(default=None, max_length=80)
     jurisdiction_focus: JurisdictionFocus = "auto"
     source_mode: SourceMode = "multi_source"
     search_depth: SearchDepth = "standard"
@@ -35,6 +36,14 @@ class SearchQueryRequest(BaseModel):
         if len(cleaned) < 3:
             raise ValueError("Search query must be at least 3 characters long.")
         return cleaned
+
+    @field_validator("category")
+    @classmethod
+    def clean_category(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
 
 
 class SearchResultItem(BaseModel):

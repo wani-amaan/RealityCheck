@@ -341,6 +341,18 @@ def _build_provider_search_query(cleaned_query: str, *, force_distill: bool = Fa
     return _truncate_search_query(cleaned_query)
 
 
+def _build_relaxed_keyword_query(cleaned_query: str) -> str:
+    """Build a compact 5-6 term core query with years for failsafe recovery when strict queries return sparse hits."""
+    years = re.findall(r"\b(?:1[0-9]{3}|20[0-9]{2})\b", cleaned_query)
+    terms = extract_keywords(cleaned_query, max_terms=6)
+    for yr in years[:2]:
+        if yr not in terms:
+            terms.append(yr)
+    if terms:
+        return _truncate_search_query(" ".join(terms), max_chars=160)
+    return _truncate_search_query(cleaned_query, max_chars=160)
+
+
 def _build_multi_claim_queries(cleaned_query: str, *, max_queries: int = 4) -> list[str]:
     """
     Decompose long compound claims into distinct sub-queries covering each assertion group
@@ -842,7 +854,14 @@ def _search_primary_provider(
         and (research_context.use_academic_apis or search_depth == "comprehensive")
     )
 
-    if len(provider_queries) == 1 and not run_jurisdiction_call and not run_academic_call and not primary_only and days is None:
+    if (
+        len(provider_queries) == 1
+        and not run_specialist_apis
+        and not run_jurisdiction_call
+        and not run_academic_call
+        and not primary_only
+        and days is None
+    ):
         raw_items = _fetch_single_primary_query(
             provider_queries[0],
             api_key=api_key,
@@ -858,6 +877,28 @@ def _search_primary_provider(
             prefer_authoritative=True,
             research_context=research_context,
         )
+        if results:
+            return provider, results
+        relaxed = _build_relaxed_keyword_query(academic_query)
+        if relaxed and relaxed != provider_queries[0]:
+            try:
+                retry_items = _fetch_single_primary_query(
+                    relaxed,
+                    api_key=api_key,
+                    provider=provider,
+                    fetch_count=fetch_count,
+                    timeout=timeout,
+                    transport=transport,
+                )
+                results = normalize_and_deduplicate(
+                    retry_items,
+                    limit=clamped_limit,
+                    max_per_publisher=2,
+                    prefer_authoritative=True,
+                    research_context=research_context,
+                )
+            except SearchProviderError:
+                pass
         return provider, results
 
     per_query_count = (
@@ -876,7 +917,15 @@ def _search_primary_provider(
     )
     tasks: list[tuple[str, list[str] | None]] = [(q, base_domains) for q in provider_queries]
     if run_jurisdiction_call:
-        tasks.append((academic_query, research_context.preferred_domains))
+        primary_boost = research_context.preferred_domains[:12]
+        tasks.append((academic_query, primary_boost))
+        extra_subject_domains = [
+            domain
+            for domain in research_context.subject_preferred_domains
+            if domain not in primary_boost
+        ]
+        if extra_subject_domains:
+            tasks.append((academic_query, list(research_context.subject_preferred_domains[:12])))
 
     if transport is None:
         max_workers = len(tasks) + (1 if run_academic_call else 0)
@@ -963,6 +1012,46 @@ def _search_primary_provider(
         prefer_authoritative=True,
         research_context=research_context,
     )
+
+    def _run_extra_primary_calls(
+        extra_tasks: list[tuple[str, list[str] | None]],
+        *,
+        include_academic_rescue: bool,
+    ) -> bool:
+        added = False
+        for eq, edomains in extra_tasks:
+            try:
+                extra_batch = _fetch_single_primary_query(
+                    eq,
+                    api_key=api_key,
+                    provider=provider,
+                    fetch_count=5 if edomains else per_query_count,
+                    timeout=timeout,
+                    include_domains=edomains,
+                    days=days,
+                    transport=transport,
+                )
+                if extra_batch:
+                    batches.append(extra_batch)
+                    added = True
+            except SearchProviderError:
+                pass
+        if include_academic_rescue:
+            try:
+                acad_rescue = retrieve_academic_sources(
+                    academic_query,
+                    include_biomedical=research_context.use_biomedical_api,
+                    max_results=5 if search_depth == "comprehensive" else 4,
+                    timeout=academic_timeout,
+                    transport=transport,
+                )
+                if acad_rescue:
+                    batches.append(acad_rescue)
+                    added = True
+            except Exception:
+                pass
+        return added
+
     if primary_only:
         authoritative_only = [
             item
@@ -970,7 +1059,80 @@ def _search_primary_provider(
             if item.source_tier in {"primary_official", "recognised_institution", "peer_reviewed_academic"}
         ]
         if authoritative_only:
-            results = authoritative_only
+            return provider, authoritative_only
+
+        # Failsafe A: If domain-scoped primary_only search returned 0 authoritative sources,
+        # rescue via unrestricted open-web search + wave-2 fallback domains + academic APIs.
+        rescue_tasks: list[tuple[str, list[str] | None]] = [(academic_query, None)]
+        if provider == "tavily" and research_context.subject_fallback_domains:
+            rescue_tasks.append((academic_query, list(research_context.subject_fallback_domains[:12])))
+        if _run_extra_primary_calls(
+            rescue_tasks,
+            include_academic_rescue=(
+                run_specialist_apis
+                and active_settings.enable_academic_apis
+                and not run_academic_call
+            ),
+        ):
+            results = normalize_and_deduplicate(
+                _interleave_query_results(batches),
+                limit=clamped_limit,
+                max_per_publisher=2,
+                prefer_authoritative=True,
+                research_context=research_context,
+            )
+            authoritative_rescued = [
+                item
+                for item in results
+                if item.source_tier in {"primary_official", "recognised_institution", "peer_reviewed_academic"}
+            ]
+            if authoritative_rescued:
+                return provider, authoritative_rescued
+        return provider, results
+
+    # Failsafe B: When wave-1 curated domains & primary queries return 0 or thin (<3) results,
+    # expand via wave-2 fallback domains, relaxed broad-keyword open search, and academic APIs.
+    need_relaxed_retry = len(results) == 0
+    need_wave2_domains = (
+        run_specialist_apis
+        and provider == "tavily"
+        and bool(research_context.subject_fallback_domains)
+        and (len(results) < min(3, clamped_limit))
+        and (run_jurisdiction_call or need_relaxed_retry)
+    )
+    need_academic_rescue = (
+        run_specialist_apis
+        and active_settings.enable_academic_apis
+        and not run_academic_call
+        and (
+            len(results) < min(3, clamped_limit)
+            or not any(
+                item.source_tier in {"primary_official", "recognised_institution", "peer_reviewed_academic"}
+                for item in results
+            )
+        )
+    )
+
+    if need_relaxed_retry or need_wave2_domains or need_academic_rescue:
+        failsafe_tasks: list[tuple[str, list[str] | None]] = []
+        if need_wave2_domains:
+            failsafe_tasks.append((academic_query, list(research_context.subject_fallback_domains[:12])))
+        if need_relaxed_retry:
+            relaxed = _build_relaxed_keyword_query(academic_query)
+            if relaxed and relaxed not in provider_queries:
+                failsafe_tasks.append((relaxed, None))
+        if _run_extra_primary_calls(
+            failsafe_tasks,
+            include_academic_rescue=need_academic_rescue,
+        ):
+            results = normalize_and_deduplicate(
+                _interleave_query_results(batches),
+                limit=clamped_limit,
+                max_per_publisher=2,
+                prefer_authoritative=True,
+                research_context=research_context,
+            )
+
     return provider, results
 
 
@@ -980,6 +1142,7 @@ def _search_with_gemini_grounding(
     gemini_key: str,
     clamped_limit: int,
     active_settings: Settings,
+    research_context: ResearchContext | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[str, list[SearchResultItem]]:
     configured_model = (active_settings.gemini_search_model or "gemini-flash-lite-latest").strip()
@@ -1039,7 +1202,12 @@ def _search_with_gemini_grounding(
         ) from exc
 
     raw_items = _parse_gemini_grounding_payload(payload)
-    results = normalize_and_deduplicate(raw_items, limit=clamped_limit)
+    results = normalize_and_deduplicate(
+        raw_items,
+        limit=clamped_limit,
+        prefer_authoritative=research_context is not None,
+        research_context=research_context,
+    )
     if not results:
         raise SearchProviderError(
             "Gemini Search Grounding returned no usable web source links."
@@ -1052,6 +1220,7 @@ def search_wikipedia_sources(
     *,
     max_results: int = DEFAULT_MAX_RESULTS,
     settings: Settings | None = None,
+    research_context: ResearchContext | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[str, list[SearchResultItem]]:
     """Query public Wikipedia articles over HTTPS with zero API key or LLM token usage."""
@@ -1066,9 +1235,10 @@ def search_wikipedia_sources(
 
     primary_wiki_query = _build_wikipedia_query(cleaned_query, max_terms=8)
     candidate_queries = [primary_wiki_query]
-    compact_retry_query = _build_wikipedia_query(cleaned_query, max_terms=3)
-    if compact_retry_query and compact_retry_query != primary_wiki_query:
-        candidate_queries.append(compact_retry_query)
+    for retry_terms in (3, 2):
+        compact_retry_query = _build_wikipedia_query(cleaned_query, max_terms=retry_terms)
+        if compact_retry_query and compact_retry_query not in candidate_queries:
+            candidate_queries.append(compact_retry_query)
 
     try:
         with httpx.Client(timeout=timeout, transport=transport) as client:
@@ -1105,7 +1275,12 @@ def search_wikipedia_sources(
                     ) from exc
 
                 raw_items = _parse_wikipedia_payload(payload)
-                results = normalize_and_deduplicate(raw_items, limit=clamped_limit)
+                results = normalize_and_deduplicate(
+                    raw_items,
+                    limit=clamped_limit,
+                    prefer_authoritative=research_context is not None,
+                    research_context=research_context,
+                )
                 if results:
                     return "wikipedia-fallback", results
     except httpx.TimeoutException as exc:
@@ -1122,6 +1297,7 @@ def search_claim(
     query: str,
     *,
     max_results: int = DEFAULT_MAX_RESULTS,
+    category: str | None = None,
     jurisdiction_focus: str = "auto",
     source_mode: str = "multi_source",
     search_depth: str = "standard",
@@ -1135,7 +1311,7 @@ def search_claim(
     Search external web sources for a factual claim or query.
 
     Order of retrieval when fallback is enabled:
-      1. Primary configured provider (Tavily or Brave via SEARCH_API_KEY) + jurisdiction/academic enrichment
+      1. Primary configured provider (Tavily or Brave via SEARCH_API_KEY) + jurisdiction/subject/academic enrichment
       2. Gemini Search Grounding (via GEMINI_API_KEY)
       3. Public Wikipedia reference archive (no API key or tokens required)
     """
@@ -1146,6 +1322,7 @@ def search_claim(
 
     research_context = detect_research_context(
         cleaned_query,
+        category=category,
         jurisdiction_focus=jurisdiction_focus,
         source_mode=source_mode,
     )
@@ -1185,7 +1362,42 @@ def search_claim(
                 days=days,
                 transport=transport,
             )
-            if results or not effective_fallback:
+            if results:
+                if (
+                    transport is None
+                    and effective_fallback
+                    and active_settings.enable_wikipedia_fallback
+                    and len(results) < min(3, clamped_limit)
+                ):
+                    try:
+                        _wiki_p, wiki_sup = search_wikipedia_sources(
+                            cleaned_query,
+                            max_results=3,
+                            settings=active_settings,
+                            research_context=research_context,
+                        )
+                        if wiki_sup:
+                            combined_raw = [
+                                {
+                                    "title": item.title,
+                                    "url": item.url,
+                                    "snippet": item.snippet,
+                                    "published_at": item.published_at,
+                                    "document_type": item.document_type,
+                                }
+                                for item in [*results, *wiki_sup]
+                            ]
+                            results = normalize_and_deduplicate(
+                                combined_raw,
+                                limit=clamped_limit,
+                                max_per_publisher=2,
+                                prefer_authoritative=True,
+                                research_context=research_context,
+                            )
+                    except SearchProviderError:
+                        pass
+                return provider, results
+            if not effective_fallback:
                 return provider, results
             errors.append(f"{provider} returned 0 usable results.")
         except SearchProviderError as exc:
@@ -1210,6 +1422,7 @@ def search_claim(
                 gemini_key=gemini_key,
                 clamped_limit=clamped_limit,
                 active_settings=active_settings,
+                research_context=research_context,
                 transport=transport,
             )
         except SearchProviderError as exc:
@@ -1222,6 +1435,7 @@ def search_claim(
                 cleaned_query,
                 max_results=clamped_limit,
                 settings=active_settings,
+                research_context=research_context,
                 transport=transport,
             )
             if wiki_results:

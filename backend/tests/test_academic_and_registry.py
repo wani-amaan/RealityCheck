@@ -397,3 +397,221 @@ def test_search_claim_respects_primary_only_comprehensive_and_days_filters() -> 
     assert results[0].source_tier == "primary_official"
 
 
+def test_topic_dropdown_dossiers_and_prompt_keyword_auto_detection() -> None:
+    """Every topic dropdown option has a frozenset dossier, while unselected prompts auto-detect subjects."""
+    from app.schemas.investigation import ALLOWED_CATEGORIES
+    from app.services.source_registry import CATEGORY_SOURCE_DOSSIERS, SUBJECT_BOOST_DOMAINS
+
+    for cat in ALLOWED_CATEGORIES:
+        assert cat in CATEGORY_SOURCE_DOSSIERS
+        assert isinstance(CATEGORY_SOURCE_DOSSIERS[cat], frozenset)
+        if cat != "Other":
+            assert len(CATEGORY_SOURCE_DOSSIERS[cat]) >= 25
+            assert len(SUBJECT_BOOST_DOMAINS[cat]) >= 10
+
+    climate_ctx = detect_research_context("Are electric vehicles better for reducing CO2 emissions?")
+    assert "climate_energy" in climate_ctx.subjects
+    assert "Climate & Energy" in climate_ctx.matched_categories
+    assert "ipcc.ch" in climate_ctx.preferred_domains
+    assert "iea.org" in climate_ctx.preferred_domains
+
+    ai_ctx = detect_research_context("How accurate are large language models on cybersecurity benchmarks?")
+    assert "technology_ai" in ai_ctx.subjects
+    assert "Technology & AI" in ai_ctx.matched_categories
+    assert "nist.gov" in ai_ctx.preferred_domains
+    assert "ieee.org" in ai_ctx.preferred_domains
+
+    society_ctx = detect_research_context("Does remote work improve employee productivity across workplaces?")
+    assert "society_culture" in society_ctx.subjects
+    assert "Society & Culture" in society_ctx.matched_categories
+    assert "ilo.org" in society_ctx.preferred_domains
+
+
+def test_search_claim_uses_category_dossier_and_still_serves_unlisted_topics() -> None:
+    """TEST MOCK: Selected category boosts subject domains while open-web search still handles brand-new topics."""
+    seen_domain_batches: list[list[str] | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.tavily.com":
+            body = json.loads(request.content.decode("utf-8"))
+            seen_domain_batches.append(body.get("include_domains"))
+            if body.get("include_domains"):
+                return httpx.Response(200, json={"results": []})
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "title": "Emerging Local Festival Attendance Record 2026",
+                            "url": "https://emerging-local-news.example.org/festival-report",
+                            "content": "Independent report documenting attendance figures for a newly launched regional event.",
+                            "published_date": "2026-04-02",
+                        }
+                    ]
+                },
+            )
+        if request.url.host == "api.openalex.org":
+            return httpx.Response(200, json={"results": []})
+        if request.url.host == "api.crossref.org":
+            return httpx.Response(200, json={"message": {"items": []}})
+        raise AssertionError(f"Unexpected host: {request.url.host}")
+
+    settings = Settings(_env_file=None, search_api_key="tvly-test-mock-key", search_provider="tavily")
+    provider, results = search_claim(
+        "Did the newly launched regional festival draw 50,000 visitors in 2026?",
+        category="Technology & AI",
+        settings=settings,
+        transport=httpx.MockTransport(handler),
+        allow_specialist_apis=True,
+    )
+    assert provider == "tavily"
+    assert None in seen_domain_batches
+    assert any(batch and "nist.gov" in batch for batch in seen_domain_batches)
+    assert len(results) == 1
+    assert results[0].publisher == "emerging-local-news.example.org"
+    assert results[0].source_tier == "general_web"
+
+
+def test_large_source_registry_and_international_tld_failsafe_heuristics() -> None:
+    """Expanded dossiers cover global bodies and sovereign/academic TLD failsafes classify unlisted domains."""
+    from app.schemas.investigation import ALLOWED_CATEGORIES
+    from app.services.source_registry import CATEGORY_SOURCE_DOSSIERS, SUBJECT_BOOST_DOMAINS
+
+    for cat in ALLOWED_CATEGORIES:
+        assert cat in CATEGORY_SOURCE_DOSSIERS
+        if cat != "Other":
+            assert len(CATEGORY_SOURCE_DOSSIERS[cat]) >= 60, cat
+            assert len(SUBJECT_BOOST_DOMAINS[cat]) >= 24, cat
+
+    for gov_domain in ("hacienda.gob.mx", "treasury.govt.nz", "parlament.gv.at", "mhlw.go.jp"):
+        classified = classify_source_context(gov_domain)
+        assert classified.tier_rank == 5, gov_domain
+        assert classified.tier_label == "primary_official", gov_domain
+
+    for edu_domain in ("unlisted-institute.edu.au", "regional-college.ac.jp", "tech-university.edu.sg"):
+        classified = classify_source_context(edu_domain)
+        assert classified.tier_rank == 4, edu_domain
+        assert classified.tier_label == "recognised_institution", edu_domain
+
+    ctx = detect_research_context("AI chip export rules", category="Technology & AI")
+    assert len(ctx.subject_fallback_domains) >= 6
+    assert not (set(ctx.subject_fallback_domains) & set(ctx.preferred_domains[:12]))
+
+
+def test_primary_only_empty_authoritative_failsafe_rescues_via_open_web_and_academic() -> None:
+    """TEST MOCK: When primary_only domain search yields 0 authoritative hits, Failsafe A rescues with open-web & OpenAlex."""
+    seen_calls: list[tuple[str, list[str] | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.tavily.com":
+            body = json.loads(request.content.decode("utf-8"))
+            domains = body.get("include_domains")
+            seen_calls.append(("tavily", domains))
+            if domains:
+                return httpx.Response(200, json={"results": []})
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "title": "National Science Foundation Microgrid Assessment",
+                            "url": "https://www.nsf.gov/reports/microgrid-2026",
+                            "content": "Official institutional assessment of regional microgrid resilience.",
+                        }
+                    ]
+                },
+            )
+        if request.url.host == "api.openalex.org":
+            seen_calls.append(("openalex", None))
+            return httpx.Response(200, json={"results": []})
+        if request.url.host == "api.crossref.org":
+            return httpx.Response(200, json={"message": {"items": []}})
+        raise AssertionError(f"Unexpected host: {request.url.host}")
+
+    settings = Settings(_env_file=None, search_api_key="tvly-test-mock-key", search_provider="tavily")
+    provider, results = search_claim(
+        "Did regional microgrid standards change in 2026?",
+        source_mode="primary_only",
+        settings=settings,
+        transport=httpx.MockTransport(handler),
+        allow_specialist_apis=True,
+    )
+    assert provider == "tavily"
+    assert ("tavily", None) in seen_calls
+    assert ("openalex", None) in seen_calls
+    assert len(results) == 1
+    assert results[0].publisher == "nsf.gov"
+    assert results[0].source_tier == "recognised_institution"
+
+
+def test_thin_or_empty_primary_search_triggers_relaxed_keyword_and_academic_failsafes() -> None:
+    """TEST MOCK: General-topic 0-hit primary query triggers relaxed-keyword retry and automatic OpenAlex rescue."""
+    seen_queries: list[str] = []
+    called_hosts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        called_hosts.append(request.url.host)
+        if request.url.host == "api.tavily.com":
+            body = json.loads(request.content.decode("utf-8"))
+            q = body["query"]
+            seen_queries.append(q)
+            if not body.get("include_domains") and len(seen_queries) >= 2:
+                return httpx.Response(
+                    200,
+                    json={
+                        "results": [
+                            {
+                                "title": "Historical Maritime Lighthouse Archive",
+                                "url": "https://archive.example.org/lighthouses/2025",
+                                "content": "Verified archival survey of coastal maritime lighthouse restoration.",
+                            }
+                        ]
+                    },
+                )
+            return httpx.Response(200, json={"results": []})
+        if request.url.host == "api.openalex.org":
+            return httpx.Response(
+                200,
+                json={
+                    "results": [
+                        {
+                            "id": "https://openalex.org/W777",
+                            "doi": "https://doi.org/10.1000/maritime-lighthouse-2025",
+                            "title": "Architectural conservation of nineteenth century maritime lighthouses",
+                            "publication_date": "2025-03-01",
+                            "type": "article",
+                            "is_retracted": False,
+                            "cited_by_count": 8,
+                            "primary_location": {
+                                "landing_page_url": "https://link.springer.com/article/lighthouse-2025",
+                                "source": {"display_name": "Journal of Maritime Heritage"},
+                            },
+                            "abstract_inverted_index": {
+                                "Structural": [0],
+                                "restoration": [1],
+                                "survey": [2],
+                                "complete.": [3],
+                            },
+                        }
+                    ]
+                },
+            )
+        if request.url.host == "api.crossref.org":
+            return httpx.Response(200, json={"message": {"items": []}})
+        raise AssertionError(f"Unexpected host: {request.url.host}")
+
+    settings = Settings(_env_file=None, search_api_key="tvly-test-mock-key", search_provider="tavily")
+    provider, results = search_claim(
+        "Were several historic timber maritime lighthouses meticulously restored along the northern peninsula in 2025?",
+        category="Other",
+        settings=settings,
+        transport=httpx.MockTransport(handler),
+        allow_specialist_apis=True,
+    )
+    assert provider == "tavily"
+    assert "api.openalex.org" in called_hosts
+    assert len(seen_queries) >= 2
+    assert len(results) == 2
+    assert results[0].publisher == "link.springer.com"
+    assert results[0].source_tier == "peer_reviewed_academic"
+

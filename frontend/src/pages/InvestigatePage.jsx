@@ -28,6 +28,25 @@ const CATEGORIES = [
   'Other',
 ];
 
+const CATEGORY_SOURCE_HINTS = {
+  'Science & Health':
+    'Prioritizes WHO, NIH/PubMed, CDC, FDA, ICMR, Cochrane, Nature, Lancet & NEJM alongside open web search.',
+  'Politics & Policy':
+    'Prioritizes official legislatures, courts, statutes, election commissions, UN/EU records & non-partisan policy institutes alongside open web search.',
+  'Economics & Business':
+    'Prioritizes central banks (Fed, RBI, ECB, BoE), IMF, World Bank, OECD, WTO & official statistics agencies alongside open web search.',
+  'Technology & AI':
+    'Prioritizes NIST, CISA, MeitY, IEEE, ACM, top university labs, arXiv & OECD tech briefs alongside open web search.',
+  'Climate & Energy':
+    'Prioritizes IPCC, IEA, NOAA, NASA, EPA, EIA, Ember, Our World in Data & peer-reviewed journals alongside open web search.',
+  'Society & Culture':
+    'Prioritizes UNESCO, UNICEF, ILO, OHCHR, national censuses, national archives & reputable reference outlets alongside open web search.',
+  Other:
+    'Automatically detects subject keywords from your claim and searches across open web and authoritative reference sources.',
+  '':
+    'Optional: auto-detects subject keywords from your claim and queries open web + matching trusted sources.',
+};
+
 const EXAMPLE_CLAIMS = [
   'Does remote work improve employee productivity?',
   'Are electric vehicles better for the environment?',
@@ -88,6 +107,7 @@ export default function InvestigatePage() {
     try {
       const data = await previewSearchSources({
         query: cleaned,
+        category: category || null,
         signal: controller.signal,
       });
       if (isMountedRef.current) {
@@ -260,27 +280,32 @@ export default function InvestigatePage() {
                   </p>
                 </div>
 
-                <div className="max-w-xs">
-                  <label
-                    htmlFor="claim-category"
-                    className="block text-[13px] font-medium text-[#202522] mb-2"
-                  >
-                    Category{' '}
-                    <span className="text-[#777970] font-normal">(optional)</span>
-                  </label>
-                  <select
-                    id="claim-category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    disabled={busy}
-                    className="w-full rounded-md bg-[#F5F2EA]/50 border border-[#DEDCD3] focus:border-[#245B49] px-3.5 py-2.5 text-[13.5px] text-[#202522] focus:outline-none transition-colors"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat || 'none'} value={cat}>
-                        {cat || 'Select a category (optional)'}
-                      </option>
-                    ))}
-                  </select>
+                <div className="space-y-2">
+                  <div className="max-w-xs">
+                    <label
+                      htmlFor="claim-category"
+                      className="block text-[13px] font-medium text-[#202522] mb-2"
+                    >
+                      Topic / domain{' '}
+                      <span className="text-[#777970] font-normal">(optional)</span>
+                    </label>
+                    <select
+                      id="claim-category"
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                      disabled={busy}
+                      className="w-full rounded-md bg-[#F5F2EA]/50 border border-[#DEDCD3] focus:border-[#245B49] px-3.5 py-2.5 text-[13.5px] text-[#202522] focus:outline-none transition-colors"
+                    >
+                      {CATEGORIES.map((cat) => (
+                        <option key={cat || 'none'} value={cat}>
+                          {cat || 'Auto-detect from claim (optional)'}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <p className="text-[12px] text-[#777970] leading-relaxed">
+                    {CATEGORY_SOURCE_HINTS[category] || CATEGORY_SOURCE_HINTS['']}
+                  </p>
                 </div>
 
                 <div className="pt-5 border-t border-[#DEDCD3] flex flex-wrap items-center justify-between gap-3">

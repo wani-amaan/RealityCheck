@@ -136,11 +136,11 @@ export async function deleteInvestigation(id) {
   await api.delete(`/api/investigations/${id}`);
 }
 
-export async function previewSearchSources({ query, maxResults = 7, signal } = {}) {
+export async function previewSearchSources({ query, category, maxResults = 7, signal } = {}) {
   const response = await api.post(
     '/api/search',
     {
-      query,
+      query, category: category || null,
       max_results: maxResults,
     },
     { signal }
