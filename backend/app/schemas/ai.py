@@ -1,6 +1,7 @@
-"""Pydantic schemas enforcing strict AI structured analysis output."""
+﻿"""Pydantic schemas enforcing strict AI structured analysis output."""
 
 from enum import Enum
+import re
 from pydantic import BaseModel, Field, field_validator
 
 
@@ -51,7 +52,12 @@ class AIAnalysisPayload(BaseModel):
     @field_validator("summary")
     @classmethod
     def clean_summary(cls, value: str) -> str:
-        cleaned = " ".join(value.strip().split())
+        paragraphs = [
+            " ".join(chunk.split())
+            for chunk in re.split(r"\r?\n\s*\r?\n", value.strip())
+            if chunk.strip()
+        ]
+        cleaned = "\n\n".join(paragraphs)
         if len(cleaned) < 10:
             raise ValueError("AI summary is too short.")
         return cleaned

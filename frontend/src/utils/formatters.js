@@ -1,4 +1,4 @@
-export function formatDate(isoString, fallback = 'Unknown date') {
+﻿export function formatDate(isoString, fallback = 'Unknown date') {
   if (!isoString) return fallback;
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return fallback;
@@ -35,4 +35,17 @@ export function getSafeHttpUrl(rawUrl) {
   } catch {
     return null;
   }
+}
+
+const SOURCE_TIER_LABELS = {
+  primary_official: 'Primary official',
+  recognised_institution: 'Recognised institution',
+  peer_reviewed_academic: 'Peer-reviewed academic',
+  authoritative_secondary: 'Authoritative source',
+  low_confidence: 'Low-confidence web',
+};
+
+export function formatSourceTier(tier) {
+  if (!tier || typeof tier !== 'string') return null;
+  return SOURCE_TIER_LABELS[tier.trim()] || null;
 }

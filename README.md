@@ -1,10 +1,6 @@
-# REALITYCHECK
+﻿# REALITYCHECK
 
 > **Don't Just Believe. Investigate.**
-
-[![RealityCheck CI](https://github.com/wani-amaan/RealityCheck/actions/workflows/tests.yml/badge.svg)](https://github.com/wani-amaan/RealityCheck/actions/workflows/tests.yml)
-
-**Live Demo:** [https://reality-check-kappa.vercel.app](https://reality-check-kappa.vercel.app) | **API Health:** [https://realitycheck-api-nmdf.onrender.com/api/health](https://realitycheck-api-nmdf.onrender.com/api/health)
 
 RealityCheck is an AI-assisted factual claim investigation platform built with **React**, **Vite**, **FastAPI**, and **SQLite**. Instead of returning an unsourced chat paragraph, it retrieves live external sources, deduplicates URLs, evaluates retrieved snippets against the claim, separates **Supporting**, **Contradicting**, **Contextual**, and **Insufficient** evidence, enforces strict citation URL verification, and documents explicit scope limitations.
 
@@ -44,16 +40,16 @@ RealityCheck solves this by enforcing a **search-first, citation-verified invest
 
 ## 2. What RealityCheck Does & Main Features
 
-* **Editorial Investigation Workspace**: A calm, publication-inspired research interface featuring Newsreader, Manrope, and IBM Plex Mono typography.
+* **Editorial Investigation Workspace**: A calm, publication-inspired research interface featuring Newsreader, Manrope, and IBM Plex Mono typography, opening in **Light Mode** by default with a dedicated high-contrast **Dark Mode** toggle.
 * **Claim Submission (10 – 5,000 characters)**: Submit short factual questions or multi-paragraph claims with optional topic categorization.
 * **Live Search Preview**: Preview deduplicated external search results (`POST /api/search`) before running a full dossier.
 * **3-Tier Resilient Retrieval**:
-  1. **Primary**: Tavily or Brave Search (`SEARCH_API_KEY`)
+  1. **Primary**: Tavily or Brave Search (`SEARCH_API_KEY`) paired with jurisdiction/subject domain boosting and scholarly API enrichment (OpenAlex, Crossref, Europe PMC)
   2. **Secondary Fallback**: Gemini Search Grounding (`GEMINI_API_KEY`) when primary search is unconfigured, fails, or hits rate/quota limits
   3. **Open Fallback**: Public Wikipedia API (`en.wikipedia.org`, requires zero API keys or tokens)
 * **Token-Exhaustion Safeguard**: If all configured AI keys hit quota/rate limits or provider outages, RealityCheck compiles a transparent **source-grounded fallback dossier** using retrieved web/Wikipedia extracts marked neutrally with explicit limitations.
-* **Structured Evidence Dossiers**: Groups evidence into **Supporting**, **Contradicting**, **Contextual**, and **Insufficient** sections alongside an overall evidence assessment and limitations list.
-* **Private User Archives**: Account registration/login, personal investigation desk (`/dashboard`), searchable & filterable archive (`/history`), report detail view (`/investigations/:id`), and cascading report deletion.
+* **Structured Evidence Dossiers**: Pairs multi-paragraph analytical summaries with **Supporting**, **Contradicting**, **Contextual**, and **Insufficient** evidence sections, source authority tiers, an overall assessment, and explicit limitations.
+* **Private User Archives**: Account registration/login, personal investigation desk (`/dashboard`), searchable & filterable archive (`/history`), report detail view (`/investigations/:id`), cascading report deletion, and permanent account deletion.
 
 ---
 
@@ -114,9 +110,8 @@ realitycheck/
 │   └── workflows/
 │       └── tests.yml             # GitHub Actions CI (pytest + vite build)
 ├── .gitignore                    # Excludes .env, .venv, node_modules, dist, *.db
-├── LICENSE                       # Apache-2.0 License
+├── LICENSE                       # MIT License
 ├── README.md
-├── SECURITY.md                   # Security & data-handling policy
 ├── render.yaml                   # Render Web Service blueprint (rootDir: backend)
 ├── backend/
 │   ├── .env.example              # Backend environment template (placeholders only)
@@ -126,7 +121,7 @@ realitycheck/
 │   │   ├── core/
 │   │   │   ├── config.py         # Pydantic BaseSettings (.env loading)
 │   │   │   ├── deps.py           # Bearer JWT get_current_user dependency
-│   │   │   ├── rate_limit.py     # Sliding-window rate limiter
+│   │   │   ├── rate_limit.py     # Sliding-window request rate limiter
 │   │   │   └── security.py       # bcrypt hashing & PyJWT encode/decode
 │   │   ├── db/
 │   │   │   └── database.py       # SQLAlchemy engine, PRAGMA foreign_keys=ON, session
@@ -136,7 +131,7 @@ realitycheck/
 │   │   │   └── evidence.py       # Evidence ORM model
 │   │   ├── routers/
 │   │   │   ├── health.py         # GET /api/health
-│   │   │   ├── auth.py           # /api/auth/register, /login, /me
+│   │   │   ├── auth.py           # /api/auth/register, /login, /me (GET & DELETE)
 │   │   │   ├── search.py         # POST /api/search
 │   │   │   └── investigations.py # /api/dashboard & /api/investigations CRUD
 │   │   ├── schemas/
@@ -145,11 +140,14 @@ realitycheck/
 │   │   │   ├── ai.py             # Strict AI JSON & enum validation schemas
 │   │   │   └── investigation.py  # Dashboard, list, detail & create schemas
 │   │   └── services/
+│   │       ├── academic_service.py      # OpenAlex, Crossref & Europe PMC retrieval
 │   │       ├── search_service.py        # 3-tier search, URL safety & deduplication
+│   │       ├── source_registry.py       # Jurisdiction & authority tier classifier
 │   │       ├── ai_service.py            # LLM client, citation check & fallback synthesis
 │   │       └── investigation_service.py # End-to-end orchestration
 │   └── tests/
 │       ├── conftest.py           # Shared isolated SQLite & TestClient fixtures
+│       ├── test_academic_and_registry.py
 │       ├── test_health.py
 │       ├── test_auth.py
 │       ├── test_search_service.py
@@ -165,16 +163,17 @@ realitycheck/
     ├── vercel.json               # SPA history fallback rewrite for Vercel
     ├── vite.config.js            # Dev proxy (/api -> 127.0.0.1:8000)
     └── src/
-        ├── App.jsx               # Routes + MotionConfig
+        ├── App.jsx               # Routes + MotionConfig + ThemeProvider
         ├── main.jsx
-        ├── index.css             # Tailwind v4 theme tokens & editorial styling
+        ├── index.css             # Tailwind v4 light/dark editorial tokens
         ├── context/
-        │   └── AuthContext.jsx   # In-memory JWT auth & 401 handler registration
+        │   ├── AuthContext.jsx   # In-memory JWT auth & 401 handler registration
+        │   └── ThemeContext.jsx  # Light-default theme state & dark mode toggle
         ├── services/
         │   └── api.js            # Axios client, abort support & error extraction
         ├── utils/
-        │   └── formatters.js     # Shared date formatting & HTTP(S) URL validation
-        ├── components/           # AppShell, Sidebar, Navbar, EvidenceCard, etc.
+        │   └── formatters.js     # Date formatting, URL validation & tier labels
+        ├── components/           # AppShell, Sidebar, Navbar, ThemeToggle, EvidenceCard, etc.
         └── pages/                # Landing, Login, Register, Dashboard, Investigate, History, Detail
 ```
 
@@ -203,7 +202,7 @@ SQLite is configured with `PRAGMA foreign_keys=ON` on every connection and three
 | `POST` | `/api/auth/register` | No | Registers a new user (`201`), rejects duplicate email (`409`) |
 | `POST` | `/api/auth/login` | No | Authenticates email/password and returns JWT (`200` / `401`) |
 | `GET` | `/api/auth/me` | Bearer | Returns the authenticated user's profile (`200` / `401`) |
-| `DELETE` | `/api/auth/me` | Bearer | Permanently deletes user account and cascades all reports (`204`) |
+| `DELETE` | `/api/auth/me` | Bearer | Permanently deletes user account and cascades all investigations/evidence (`204`) |
 | `GET` | `/api/dashboard` | Bearer | Returns user name, `total_investigations`, `completed_investigations`, recent reports, and recent assessment labels |
 | `POST` | `/api/search` | Bearer | Previews deduplicated search sources for a query (`200` / `400` / `422` / `424`) |
 | `POST` | `/api/investigations` | Bearer | Runs search, AI analysis, citation verification, and persists dossier (`201`) |
@@ -221,14 +220,7 @@ SQLite is configured with `PRAGMA foreign_keys=ON` on every connection and three
 * **Git**
 * API Keys:
   * **Search API key (Primary):** [Tavily](https://tavily.com) or [Brave Search](https://brave.com/search/api/)
-  * **Gemini API key (AI + Search Grounding Fallback):** [Google Gemini API](https://aistudio.google.com/apikey) *(or an OpenAI-compatible `AI_API_KEY`)*
-
-### Clone the Repository
-
-```bash
-git clone https://github.com/wani-amaan/RealityCheck.git
-cd RealityCheck
-```
+  * **Gemini API key (AI + Search Grounding Fallback):** [Google AI Studio](https://aistudio.google.com/apikey) *(or an OpenAI-compatible `AI_API_KEY`)*
 
 ### Step 1: Backend Setup (`backend/`)
 
@@ -246,9 +238,7 @@ Install Python dependencies and create your private `.env` file:
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env            # macOS / Linux (Windows: copy .env.example .env)
-python -c "import secrets; print(secrets.token_urlsafe(32))"  # Paste output into SECRET_KEY
-# Open backend/.env and add your SECRET_KEY, SEARCH_API_KEY, and GEMINI_API_KEY
+# Copy backend/.env.example to backend/.env and fill in your keys
 ```
 
 Start FastAPI locally:
@@ -266,7 +256,7 @@ Open a **second terminal**:
 ```bash
 cd frontend
 npm install
-cp .env.example .env            # macOS / Linux (Windows: copy .env.example .env)
+# Copy frontend/.env.example to frontend/.env
 npm run dev
 ```
 
@@ -381,8 +371,6 @@ A root `render.yaml` blueprint is included. In the Render dashboard:
 * **CORS Policy**: Explicit allowed origins (`FRONTEND_URL` + localhost dev origins), explicit HTTP methods, and explicit headers (`Authorization`, `Content-Type`, `Accept`).
 * **URL Validation & XSS Prevention**: Backend rejects non-HTTP(S) schemes and private/loopback/link-local hosts; React renders all text safely without raw HTML injection and validates external links before rendering anchors (`rel="noopener noreferrer"`).
 * **No Fabricated Citations**: `validate_ai_response_and_citations()` rejects any response citing an unverified URL or invalid assessment enum before writing to the database.
-* **Rate Limiting**: In-memory sliding-window throttling (`429 Too Many Requests` + `Retry-After`) protects `/api/auth/register`, `/api/auth/login`, `/api/search`, and `/api/investigations`.
-* **Indirect Prompt-Injection Guard**: Retrieved snippets and metadata are wrapped inside `<untrusted_source>` delimiters with escaped closing tags and explicit system-prompt instructions to ignore embedded commands.
 
 ---
 
@@ -392,13 +380,6 @@ A root `render.yaml` blueprint is included. In the Render dashboard:
 * **In-Memory Auth Session**: Because JWTs are stored only in JS/React memory (to prevent token theft from Web Storage), refreshing the browser page clears the active session and requires signing in again.
 * **Snippet-Level Analysis**: Evidence evaluation is based on retrieved search snippets and Wikipedia extracts rather than scraping full-text academic PDFs or paywalled studies.
 * **Free-Tier Render Storage**: Ephemeral SQLite storage resets across container restarts unless backed by a Render Persistent Disk or PostgreSQL.
-* **Per-Process Rate Limiting**: The sliding-window rate limiter stores counters in process memory (suitable for single-worker Render Free; multi-worker deployments would share state via Redis).
-
-### Future Improvements
-* `HttpOnly; Secure` refresh token cookies for persistent login across page refreshes.
-* Managed PostgreSQL + Alembic migrations for production multi-instance scaling.
-* Exportable Markdown / PDF dossier downloads and side-by-side investigation comparison.
-* Background job queue (e.g., Celery / ARQ) with streaming progress for deeper multi-query source retrieval.
 
 ---
 
@@ -408,6 +389,4 @@ A root `render.yaml` blueprint is included. In the Render dashboard:
 2. Ensure backend tests (`pytest backend/tests -v`) and the frontend production build (`npm run build` in `frontend/`) pass without errors.
 3. Never commit `.env` files, API keys, or local `.db` files.
 
-Licensed under the **Apache License 2.0** — see [LICENSE](./LICENSE) for full terms.
-
-**Author:** Amaan Qayum Wani ([GitHub](https://github.com/wani-amaan))
+Licensed under the **MIT License** — see [LICENSE](./LICENSE) for full terms.

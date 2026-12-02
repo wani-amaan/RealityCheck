@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+﻿import { Loader2 } from 'lucide-react';
 
 export default function LoadingSpinner({ label = 'Loading...', size = 'md' }) {
   const sizeClass =
@@ -8,9 +8,9 @@ export default function LoadingSpinner({ label = 'Loading...', size = 'md' }) {
     <div
       role="status"
       aria-live="polite"
-      className="inline-flex items-center gap-2 text-[13px] text-[#777970] dark:text-[var(--rc-ink-secondary)]"
+      className="inline-flex items-center gap-2 text-[13px] text-[var(--rc-ink-secondary)]"
     >
-      <Loader2 className={`${sizeClass} animate-spin text-[#245B49] dark:text-[var(--rc-accent)]`} aria-hidden="true" />
+      <Loader2 className={`${sizeClass} animate-spin text-[var(--rc-accent)]`} aria-hidden="true" />
       <span>{label}</span>
     </div>
   );

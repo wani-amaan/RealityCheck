@@ -1,7 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+﻿import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-const STORAGE_KEY = 'realitycheck_theme';
-const DARK_QUERY = '(prefers-color-scheme: dark)';
+const STORAGE_KEY = 'realitycheck_theme_mode';
 
 function getStoredPreference() {
   if (typeof window === 'undefined') return null;
@@ -13,11 +12,6 @@ function getStoredPreference() {
   }
 }
 
-function getSystemTheme() {
-  if (typeof window === 'undefined' || !window.matchMedia) return 'light';
-  return window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light';
-}
-
 function applyThemeToDocument(theme) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
@@ -27,45 +21,22 @@ function applyThemeToDocument(theme) {
 
   const metaThemeColor = document.querySelector('meta[name="theme-color"]');
   if (metaThemeColor) {
-    metaThemeColor.setAttribute('content', isDark ? '#0D1117' : '#F5F2EA');
+    metaThemeColor.setAttribute('content', isDark ? '#0B0F15' : '#F5F2EA');
   }
 }
 
 const ThemeContext = createContext(null);
 
 export function ThemeProvider({ children }) {
-  const [hasExplicitPreference, setHasExplicitPreference] = useState(
-    () => getStoredPreference() !== null
-  );
-  const [theme, setThemeState] = useState(
-    () => getStoredPreference() || getSystemTheme()
-  );
+  // Always open in Light Mode by default unless user explicitly switched theme
+  const [theme, setThemeState] = useState(() => getStoredPreference() || 'light');
 
   useEffect(() => {
     applyThemeToDocument(theme);
   }, [theme]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia || hasExplicitPreference) {
-      return undefined;
-    }
-    const media = window.matchMedia(DARK_QUERY);
-    const handleChange = (event) => {
-      const nextTheme = event.matches ? 'dark' : 'light';
-      setThemeState(nextTheme);
-    };
-
-    if (media.addEventListener) {
-      media.addEventListener('change', handleChange);
-      return () => media.removeEventListener('change', handleChange);
-    }
-    media.addListener(handleChange);
-    return () => media.removeListener(handleChange);
-  }, [hasExplicitPreference]);
-
   const setTheme = useCallback((nextTheme) => {
     const resolved = nextTheme === 'dark' ? 'dark' : 'light';
-    setHasExplicitPreference(true);
     setThemeState(resolved);
     try {
       window.localStorage.setItem(STORAGE_KEY, resolved);
@@ -75,7 +46,6 @@ export function ThemeProvider({ children }) {
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setHasExplicitPreference(true);
     setThemeState((prev) => {
       const next = prev === 'dark' ? 'light' : 'dark';
       try {

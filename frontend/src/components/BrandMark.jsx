@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+﻿import { Link } from 'react-router-dom';
 
 function BrandSymbol({ className = 'w-5 h-5' }) {
   return (
@@ -30,13 +30,12 @@ function BrandSymbol({ className = 'w-5 h-5' }) {
         cx="13.5"
         cy="14.5"
         r="3.25"
-        fill="#F5F2EA"
-        stroke="#245B49"
+        style={{ fill: 'var(--rc-bg)', stroke: 'var(--rc-accent)' }}
         strokeWidth="1.75"
       />
       <path
         d="M16 17L19.25 20.25"
-        stroke="#245B49"
+        style={{ stroke: 'var(--rc-accent)' }}
         strokeWidth="1.75"
         strokeLinecap="round"
       />
@@ -49,9 +48,9 @@ export default function BrandMark({ to = '/', onClick, className = '' }) {
     <Link
       to={to}
       onClick={onClick}
-      className={`inline-flex items-center gap-2.5 text-[#202522] dark:text-[var(--rc-ink)] hover:opacity-85 transition-opacity whitespace-nowrap shrink-0 ${className}`}
+      className={`inline-flex items-center gap-2.5 text-[var(--rc-ink)] hover:opacity-85 transition-opacity whitespace-nowrap shrink-0 ${className}`}
     >
-      <BrandSymbol className="w-5 h-5 text-[#202522] dark:text-[var(--rc-ink)] shrink-0" />
+      <BrandSymbol className="w-5 h-5 text-[var(--rc-ink)] shrink-0" />
       <span className="font-serif text-[21px] font-medium tracking-[-0.02em] leading-none">
         RealityCheck
       </span>

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -19,17 +19,14 @@
     <script>
       (function () {
         try {
-          var saved = localStorage.getItem('realitycheck_theme');
-          var prefersDark =
-            window.matchMedia &&
-            window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var isDark = saved ? saved === 'dark' : prefersDark;
+          var saved = localStorage.getItem('realitycheck_theme_mode');
+          var isDark = saved === 'dark';
           var root = document.documentElement;
           root.classList.toggle('dark', isDark);
           root.style.colorScheme = isDark ? 'dark' : 'light';
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {
-            meta.setAttribute('content', isDark ? '#0D1117' : '#F5F2EA');
+            meta.setAttribute('content', isDark ? '#0B0F15' : '#F5F2EA');
           }
         } catch (e) {}
       })();
@@ -41,7 +38,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#F5F2EA] text-[#202522] dark:bg-[#0D1117] dark:text-[#E6EDF3] antialiased selection:bg-[#245B49]/15 selection:text-[#202522] dark:selection:bg-[#7AA2F7]/25 dark:selection:text-[#E6EDF3]">
+  <body class="bg-[var(--rc-bg)] text-[var(--rc-ink)] antialiased selection:bg-[var(--rc-selection-bg)] selection:text-[var(--rc-selection-ink)]">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

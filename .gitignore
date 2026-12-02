@@ -1,4 +1,4 @@
-node_modules/
+﻿node_modules/
 build/
 dist/
 coverage/
@@ -12,6 +12,7 @@ htmlcov/
 .env
 .env.local
 .env.*
+!.env.example
 !backend/.env.example
 !frontend/.env.example
 
@@ -36,14 +37,7 @@ env/
 *.sqlite
 *.sqlite3
 
-# Editor directories
+# Editor directories & AI Studio attachment cache
 .vscode/
 .idea/
-
-# Vite, TypeScript, Python & Windows caches
-.vite/
-*.tsbuildinfo
-.ruff_cache/
-*.egg-info/
-Thumbs.db
-desktop.ini
+public/assets/aistudio/

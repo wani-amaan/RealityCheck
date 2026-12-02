@@ -1,4 +1,4 @@
-"""Tests for authentication endpoints and protected route guards."""
+﻿"""Tests for authentication endpoints and protected route guards."""
 
 from datetime import timedelta
 from fastapi.testclient import TestClient
@@ -127,10 +127,10 @@ def test_delete_current_account_cascades_all_data(
     from app.schemas.search import SearchResultItem
 
     sample_src = SearchResultItem(
-        title="NOAA CO2 Trends",
-        url="https://gml.noaa.gov/ccgg/trends/",
-        publisher="gml.noaa.gov",
-        snippet="Continuous atmospheric carbon dioxide measurements at Mauna Loa since 1958.",
+        title="National Science Foundation Data Archive",
+        url="https://www.nsf.gov/statistics/indicators/",
+        publisher="www.nsf.gov",
+        snippet="Longitudinal public research expenditure surveys report annual institutional funding benchmarks since 1995.",
         published_at="2024-04-01",
     )
     monkeypatch.setattr(
@@ -141,7 +141,7 @@ def test_delete_current_account_cascades_all_data(
         "app.services.investigation_service.analyze_claim_evidence",
         lambda *_args, **_kwargs: (
             AIAnalysisPayload(
-                summary="Retrieved observatory source confirms CO2 measurements at Mauna Loa.",
+                summary="Retrieved survey source confirms annual institutional research benchmarks.",
                 assessment=OverallAssessment.STRONGLY_SUPPORTED,
                 limitations=["Snippets only."],
                 evidence=[
@@ -149,7 +149,7 @@ def test_delete_current_account_cascades_all_data(
                         source_url=sample_src.url,
                         classification=EvidenceClassification.SUPPORTS,
                         extracted_text=sample_src.snippet,
-                        explanation="Direct observatory series.",
+                        explanation="Direct institutional statistical series.",
                     )
                 ],
             ),
@@ -171,7 +171,7 @@ def test_delete_current_account_cascades_all_data(
     created = api_client.post(
         "/api/investigations",
         headers=headers,
-        json={"claim": "Atmospheric CO2 is measured at Mauna Loa Observatory."},
+        json={"claim": "Public research funding surveys publish annual institutional benchmarks."},
     )
     assert created.status_code == 201
 

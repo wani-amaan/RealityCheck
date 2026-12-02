@@ -1,4 +1,4 @@
-"""Tests for dashboard, investigation CRUD, pagination, filtering, and ownership."""
+﻿"""Tests for dashboard, investigation CRUD, pagination, filtering, and ownership."""
 
 from fastapi.testclient import TestClient
 import pytest
@@ -102,7 +102,7 @@ def test_user_ownership_enforced(client: TestClient) -> None:
     create_res = client.post(
         "/api/investigations",
         headers=headers_a,
-        json={"claim": "Atmospheric CO2 concentrations are measured at Mauna Loa."},
+        json={"claim": "Global solar electricity generation grew across utility grids."},
     )
     assert create_res.status_code == 201
     inv_id = create_res.json()["id"]
@@ -223,5 +223,3 @@ def test_long_claim_up_to_5000_characters(client: TestClient) -> None:
     dash = client.get("/api/dashboard", headers=headers).json()
     assert dash["total_investigations"] == 1
     assert dash["completed_investigations"] == 1
-
-
